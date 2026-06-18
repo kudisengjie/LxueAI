@@ -3,6 +3,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { listRecentSessions } from "@/lib/chat/repository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getUsageSnapshot } from "@/lib/usage/repository";
+import { isVisionConfigured } from "@/lib/vision/client";
 
 export default async function Home() {
   const configured = isSupabaseConfigured();
@@ -24,5 +25,13 @@ export default async function Home() {
     }
   }
 
-  return <ChatShell userEmail={userEmail} isConfigured={configured} initialSessions={initialSessions} usage={usage} />;
+  return (
+    <ChatShell
+      userEmail={userEmail}
+      isConfigured={configured}
+      visionEnabled={isVisionConfigured()}
+      initialSessions={initialSessions}
+      usage={usage}
+    />
+  );
 }

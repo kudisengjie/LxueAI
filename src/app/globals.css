@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../node_modules/streamdown/dist/*.js";
 
 :root {
   --snow: #f7fbff;
@@ -62,6 +63,7 @@ textarea:disabled {
 .history-panel,
 .side-panel,
 .chat-panel {
+  min-width: 0;
   min-height: 0;
 }
 
@@ -198,7 +200,8 @@ textarea:disabled {
   font-weight: 700;
 }
 
-.model-switch {
+.model-switch,
+.mode-switch {
   display: inline-grid;
   grid-template-columns: repeat(2, minmax(64px, 1fr));
   gap: 4px;
@@ -209,7 +212,12 @@ textarea:disabled {
   margin-left: auto;
 }
 
-.model-switch button {
+.model-switch button,
+.mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -217,9 +225,14 @@ textarea:disabled {
   padding: 0 10px;
 }
 
-.model-switch button.active {
+.model-switch button.active,
+.mode-switch button.active {
   background: #ffffff;
   box-shadow: 0 5px 20px rgba(44, 74, 98, 0.11);
+}
+
+.mode-label-short {
+  display: none;
 }
 
 .icon-button {
@@ -327,6 +340,52 @@ textarea:disabled {
   font-size: 12px;
 }
 
+.tool-call small {
+  color: #0f766e;
+}
+
+.reasoning-block {
+  margin: 0 0 12px;
+  border: 1px solid var(--ice-strong);
+  border-radius: 8px;
+  background: rgba(232, 245, 255, 0.56);
+  padding: 9px 11px;
+}
+
+.reasoning-block summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.reasoning-block[open] summary {
+  margin-bottom: 9px;
+}
+
+.source-list {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.source-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px;
+}
+
+.source-list a {
+  min-width: 0;
+  color: #0369a1;
+  overflow-wrap: anywhere;
+}
+
 .streaming-line {
   display: flex;
   align-items: center;
@@ -349,12 +408,84 @@ textarea:disabled {
 
 .prompt-input {
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
   border-top: 1px solid var(--line);
   background: rgba(247, 251, 255, 0.92);
   padding: 16px min(5vw, 64px);
+}
+
+.attachment-strip {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 9px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.attachment-error {
+  grid-column: 1 / -1;
+  margin: -3px 0 0;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.attachment-preview {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ice);
+}
+
+.attachment-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attachment-preview button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(13, 27, 42, 0.82);
+  color: #ffffff;
+}
+
+.attachment-preview span {
+  position: absolute;
+  inset: auto 4px 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(13, 27, 42, 0.78);
+  color: #ffffff;
+  padding: 2px 4px;
+  font-size: 10px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-preview span[data-status="failed"] {
+  background: rgba(180, 35, 24, 0.88);
+}
+
+.composer-drop-active {
+  background: rgba(232, 245, 255, 0.98);
+  box-shadow: inset 0 0 0 2px var(--aqua);
 }
 
 .prompt-textarea {
@@ -379,6 +510,14 @@ textarea:disabled {
 .prompt-toolbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -400,11 +539,51 @@ textarea:disabled {
   color: #ffffff;
 }
 
+.attachment-button {
+  background: #ffffff;
+}
+
 .side-panel {
   border-left: 1px solid var(--line);
   background: rgba(247, 251, 255, 0.82);
   padding: 16px;
   overflow-y: auto;
+}
+
+.panel-mobile-close {
+  display: none;
+  margin: 0 0 10px auto;
+}
+
+.conversation-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 850px;
+  margin: 10px auto;
+  border: 1px solid #f0b7b2;
+  border-radius: 8px;
+  background: #fff7f6;
+  padding: 10px 12px;
+}
+
+.retry-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 1px solid #d92d20;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #b42318;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.drawer-backdrop {
+  display: none;
 }
 
 .panel-tabs {
@@ -528,6 +707,31 @@ textarea:disabled {
   .side-panel {
     display: none;
   }
+
+  .side-panel.is-open {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 30;
+    display: block;
+    width: min(90vw, 340px);
+    box-shadow: var(--shadow);
+  }
+
+  .panel-mobile-close {
+    display: inline-flex;
+  }
+
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgba(13, 27, 42, 0.22);
+    padding: 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -554,6 +758,7 @@ textarea:disabled {
   }
 
   .topbar {
+    gap: 8px;
     padding: 0 12px;
   }
 
@@ -561,8 +766,16 @@ textarea:disabled {
     display: none;
   }
 
-  .model-switch {
-    grid-template-columns: repeat(2, 58px);
+  .model-switch,
+  .mode-switch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 132px;
+  }
+
+  .mode-switch button {
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 12px;
   }
 
   .conversation {
@@ -575,7 +788,20 @@ textarea:disabled {
   }
 
   .prompt-toolbar {
-    justify-content: space-between;
+    min-width: 0;
+    align-items: flex-end;
+  }
+
+  .composer-tools {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 6px;
+  }
+
+  .toggle-pill {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
   }
 
   .message {
@@ -585,5 +811,37 @@ textarea:disabled {
   .message-avatar {
     width: 30px;
     height: 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar-title {
+    display: none;
+  }
+
+  .mode-switch {
+    width: 118px;
+  }
+
+  .mode-label-long {
+    display: none;
+  }
+
+  .mode-label-short {
+    display: inline;
+  }
+
+  .prompt-toolbar {
+    align-items: center;
+  }
+
+  .composer-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .send-button {
+    flex: 0 0 42px;
+    margin-left: auto;
   }
 }
