@@ -34,16 +34,28 @@ export function getDeepSeekModelId(input: { model?: DeepSeekModelId } = {}) {
   return input.model ?? (process.env.DEEPSEEK_DEFAULT_MODEL as DeepSeekModelId | undefined) ?? "deepseek-v4-flash";
 }
 
-export function createDeepSeekProvider(input: DeepSeekConfigInput = {}) {
+export function createDeepSeekProvider(
+  input: DeepSeekConfigInput & {
+    requestBody?: Record<string, unknown>;
+  } = {},
+) {
   const config = getDeepSeekConfig(input);
 
   return createOpenAICompatible<DeepSeekModelId, string, string, string>({
     name: "deepseek",
+    includeUsage: true,
+    transformRequestBody: (body) => ({
+      ...body,
+      ...input.requestBody,
+    }),
     apiKey: config.apiKey,
     baseURL: config.baseURL,
   });
 }
 
-export function getDeepSeekLanguageModel(model?: DeepSeekModelId) {
-  return createDeepSeekProvider()(getDeepSeekModelId({ model }));
+export function getDeepSeekLanguageModel(
+  model?: DeepSeekModelId,
+  requestBody?: Record<string, unknown>,
+) {
+  return createDeepSeekProvider({ requestBody })(getDeepSeekModelId({ model }));
 }
