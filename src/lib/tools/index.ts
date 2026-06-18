@@ -7,6 +7,11 @@ import { createEmbeddingClientFromEnv } from "@/lib/ai/embedding";
 import type { Database, Json } from "@/lib/supabase/types";
 import { calculateExpression } from "./calculator";
 import { getDocumentChunks, searchKnowledgeChunks } from "@/lib/rag/repository";
+import {
+  createWebSearchClientFromEnv,
+  getWebSearchMaxResults,
+} from "@/lib/web/search";
+import { recordWebSearchEvent } from "@/lib/web/repository";
 
 type Client = SupabaseClient<Database>;
 
@@ -14,10 +19,11 @@ export interface LxueToolContext {
   client: Client;
   userId: string;
   sessionId?: string | null;
+  webEnabled: boolean;
 }
 
 export function createLxueTools(context: LxueToolContext): ToolSet {
-  return {
+  const tools: ToolSet = {
     searchKnowledgeBase: tool({
       title: "知识库检索",
       description: "Search the user's private knowledge base and return short, citable source snippets.",
@@ -78,6 +84,62 @@ export function createLxueTools(context: LxueToolContext): ToolSet {
       },
     }),
   };
+
+  if (context.webEnabled) {
+    tools.searchWeb = tool({
+      title: "联网搜索",
+      description:
+        "Search the public web for current information and return citable sources.",
+      inputSchema: z.object({
+        query: z.string().min(2).max(300),
+        recencyDays: z.number().int().min(1).max(365).optional(),
+        maxResults: z.number().int().min(1).max(6).optional(),
+      }),
+      execute: async ({ query, recencyDays, maxResults }) => {
+        const startedAt = Date.now();
+        const provider = "tavily";
+
+        try {
+          const client = createWebSearchClientFromEnv();
+          const sources = await client.search({
+            query,
+            recencyDays,
+            maxResults: Math.min(
+              maxResults ?? getWebSearchMaxResults(),
+              getWebSearchMaxResults(),
+            ),
+          });
+
+          await recordWebSearchEvent(context.client, {
+            userId: context.userId,
+            sessionId: context.sessionId,
+            query,
+            provider,
+            results: sources,
+            durationMs: Date.now() - startedAt,
+            status: "success",
+          });
+
+          return { sources };
+        } catch (error) {
+          await recordWebSearchEvent(context.client, {
+            userId: context.userId,
+            sessionId: context.sessionId,
+            query,
+            provider,
+            results: [],
+            durationMs: Date.now() - startedAt,
+            status: "failed",
+            errorCode:
+              error instanceof Error ? error.message.slice(0, 160) : "unknown",
+          });
+          throw error;
+        }
+      },
+    });
+  }
+
+  return tools;
 }
 
 async function recordToolInvocation(context: LxueToolContext, toolName: string, input: unknown, output: unknown) {

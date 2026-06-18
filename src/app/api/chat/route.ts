@@ -59,7 +59,14 @@ export async function POST(request: Request) {
     await saveChatMessage(admin, data.user.id, sessionId, newestMessage);
   }
 
-  const tools = useKnowledge ? createLxueTools({ client: admin, userId: data.user.id, sessionId }) : undefined;
+  const tools = useKnowledge
+    ? createLxueTools({
+        client: admin,
+        userId: data.user.id,
+        sessionId,
+        webEnabled: false,
+      })
+    : undefined;
   const modelMessages = await convertToModelMessages(messages, {
     tools,
     ignoreIncompleteToolCalls: true,

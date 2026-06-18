@@ -45,6 +45,34 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      web_search_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          session_id: string | null;
+          query: string;
+          provider: string;
+          results: Json;
+          duration_ms: number;
+          status: string;
+          error_code: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          session_id?: string | null;
+          query: string;
+          provider: string;
+          results?: Json;
+          duration_ms?: number;
+          status: string;
+          error_code?: string | null;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
       user_quotas: {
         Row: { user_id: string; daily_messages: number; storage_bytes: number; max_file_bytes: number; created_at: string; updated_at: string };
         Insert: { user_id: string; daily_messages?: number; storage_bytes?: number; max_file_bytes?: number; created_at?: string; updated_at?: string };
