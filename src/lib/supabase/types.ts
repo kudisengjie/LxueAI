@@ -33,6 +33,61 @@ export interface Database {
         Update: { content?: string; token_estimate?: number; embedding?: string | null; metadata?: Json | null };
         Relationships: [];
       };
+      message_attachments: {
+        Row: {
+          id: string;
+          user_id: string;
+          session_id: string;
+          message_id: string | null;
+          kind: "image";
+          mime_type: string;
+          byte_size: number;
+          storage_path: string;
+          width: number | null;
+          height: number | null;
+          analysis: Json | null;
+          status: "uploaded" | "analyzing" | "ready" | "failed";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          session_id: string;
+          message_id?: string | null;
+          kind?: "image";
+          mime_type: string;
+          byte_size: number;
+          storage_path: string;
+          width?: number | null;
+          height?: number | null;
+          analysis?: Json | null;
+          status?: "uploaded" | "analyzing" | "ready" | "failed";
+          created_at?: string;
+        };
+        Update: {
+          message_id?: string | null;
+          width?: number | null;
+          height?: number | null;
+          analysis?: Json | null;
+          status?: "uploaded" | "analyzing" | "ready" | "failed";
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_attachments_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_attachments_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tool_invocations: {
         Row: { id: string; session_id: string | null; user_id: string; tool_name: string; input: Json | null; output: Json | null; created_at: string };
         Insert: { id?: string; session_id?: string | null; user_id: string; tool_name: string; input?: Json | null; output?: Json | null; created_at?: string };
@@ -54,7 +109,7 @@ export interface Database {
           provider: string;
           results: Json;
           duration_ms: number;
-          status: string;
+          status: "success" | "failed";
           error_code: string | null;
           created_at: string;
         };
@@ -66,12 +121,20 @@ export interface Database {
           provider: string;
           results?: Json;
           duration_ms?: number;
-          status: string;
+          status: "success" | "failed";
           error_code?: string | null;
           created_at?: string;
         };
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "web_search_events_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       user_quotas: {
         Row: { user_id: string; daily_messages: number; storage_bytes: number; max_file_bytes: number; created_at: string; updated_at: string };
