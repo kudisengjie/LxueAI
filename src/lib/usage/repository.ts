@@ -50,12 +50,35 @@ export async function getTodayMessageUsage(client: Client, userId: string, now =
 }
 
 export async function getStorageUsage(client: Client, userId: string) {
-  const { data, error } = await client.from("knowledge_documents").select("byte_size").eq("user_id", userId).neq("status", "deleted");
-  if (error || !data) {
-    return 0;
-  }
+  const [documents, attachments] = await Promise.all([
+    client
+      .from("knowledge_documents")
+      .select("byte_size")
+      .eq("user_id", userId)
+      .neq("status", "deleted"),
+    client
+      .from("message_attachments")
+      .select("byte_size")
+      .eq("user_id", userId)
+      .in("status", ["uploaded", "analyzing", "ready"]),
+  ]);
 
-  return data.reduce((sum, document) => sum + document.byte_size, 0);
+  const documentBytes =
+    documents.error || !documents.data
+      ? 0
+      : documents.data.reduce(
+          (sum, document) => sum + document.byte_size,
+          0,
+        );
+  const attachmentBytes =
+    attachments.error || !attachments.data
+      ? 0
+      : attachments.data.reduce(
+          (sum, attachment) => sum + attachment.byte_size,
+          0,
+        );
+
+  return documentBytes + attachmentBytes;
 }
 
 export async function getUsageSnapshot(client: Client, userId: string, now = new Date()): Promise<UsageSnapshot> {

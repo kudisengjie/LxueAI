@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { SupportedImageMimeType } from "./image-validation";
 
-const visualAnalysisSchema = z.object({
+export const visualAnalysisSchema = z.object({
   description: z.string().min(1),
   ocrText: z.string().default(""),
   objects: z.array(z.string()).default([]),
