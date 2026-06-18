@@ -19,26 +19,12 @@ export interface LxueToolContext {
   client: Client;
   userId: string;
   sessionId?: string | null;
+  knowledgeEnabled: boolean;
   webEnabled: boolean;
 }
 
 export function createLxueTools(context: LxueToolContext): ToolSet {
   const tools: ToolSet = {
-    searchKnowledgeBase: tool({
-      title: "知识库检索",
-      description: "Search the user's private knowledge base and return short, citable source snippets.",
-      inputSchema: z.object({
-        query: z.string().min(2).max(300).describe("Search query in the user's language."),
-        limit: z.number().int().min(1).max(8).default(5).optional(),
-      }),
-      execute: async ({ query, limit = 5 }) => {
-        const embeddingClient = createEmbeddingClientFromEnv();
-        const [embedding] = await embeddingClient.embedMany([query]);
-        const sources = await searchKnowledgeChunks(context.client, context.userId, embedding, limit);
-        await recordToolInvocation(context, "searchKnowledgeBase", { query, limit }, { sources });
-        return { sources };
-      },
-    }),
     calculate: tool({
       title: "计算",
       description: "Evaluate a small arithmetic expression. Only numbers and arithmetic operators are accepted.",
@@ -69,7 +55,41 @@ export function createLxueTools(context: LxueToolContext): ToolSet {
         return output;
       },
     }),
-    summarizeDocument: tool({
+  };
+
+  if (context.knowledgeEnabled) {
+    tools.searchKnowledgeBase = tool({
+      title: "知识库检索",
+      description:
+        "Search the user's private knowledge base and return short, citable source snippets.",
+      inputSchema: z.object({
+        query: z
+          .string()
+          .min(2)
+          .max(300)
+          .describe("Search query in the user's language."),
+        limit: z.number().int().min(1).max(8).default(5).optional(),
+      }),
+      execute: async ({ query, limit = 5 }) => {
+        const embeddingClient = createEmbeddingClientFromEnv();
+        const [embedding] = await embeddingClient.embedMany([query]);
+        const sources = await searchKnowledgeChunks(
+          context.client,
+          context.userId,
+          embedding,
+          limit,
+        );
+        await recordToolInvocation(
+          context,
+          "searchKnowledgeBase",
+          { query, limit },
+          { sources },
+        );
+        return { sources };
+      },
+    });
+
+    tools.summarizeDocument = tool({
       title: "文档摘要",
       description: "Fetch the first chunks of a known uploaded document for summarization.",
       inputSchema: z.object({
@@ -82,8 +102,8 @@ export function createLxueTools(context: LxueToolContext): ToolSet {
         await recordToolInvocation(context, "summarizeDocument", { documentId }, output);
         return output;
       },
-    }),
-  };
+    });
+  }
 
   if (context.webEnabled) {
     tools.searchWeb = tool({

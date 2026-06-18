@@ -1,106 +1,260 @@
-import { convertToModelMessages, streamText, stepCountIs, type UIMessage } from "ai";
-import { z } from "zod";
-import { getDeepSeekLanguageModel, getDeepSeekModelId, type DeepSeekModelId } from "@/lib/ai/deepseek-provider";
+import {
+  convertToModelMessages,
+  safeValidateUIMessages,
+  stepCountIs,
+  streamText,
+  type UIMessage,
+} from "ai";
+
+import { classifyDeepSeekError } from "@/lib/ai/deepseek-errors";
+import { getDeepSeekLanguageModel } from "@/lib/ai/deepseek-provider";
+import { loadReadyAttachments } from "@/lib/attachments/repository";
+import { buildChatGenerationConfig } from "@/lib/chat/orchestrator";
+import { chatRequestSchema } from "@/lib/chat/request";
 import { ensureChatSession, saveChatMessage } from "@/lib/chat/repository";
-import { isSupabaseConfigured } from "@/lib/env";
+import { getSupabaseServerEnv } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createLxueTools } from "@/lib/tools";
-import { getUsageSnapshot, MESSAGE_EVENT_TYPE, recordUsageEvent } from "@/lib/usage/repository";
+import {
+  getUsageSnapshot,
+  MESSAGE_EVENT_TYPE,
+  MODEL_GENERATION_EVENT_TYPE,
+  recordUsageEvent,
+} from "@/lib/usage/repository";
 
 export const runtime = "nodejs";
 
-const chatRequestSchema = z.object({
-  messages: z.array(z.custom<UIMessage>()).min(1),
-  sessionId: z.string().uuid().optional().nullable(),
-  model: z.string().optional(),
-  useKnowledge: z.boolean().default(true),
-});
-
-const SYSTEM_PROMPT = `你是零雪AI，一个冷静、清晰、可靠的中文 AI 助手。
-你必须优先用中文回答，除非用户明确要求其他语言。
-你可以使用内嵌工具：知识库检索、计算、当前时间、文档摘要。
-当使用知识库结果时，要在答案末尾列出简短来源，格式为“来源：文件名 #chunk”。
-不要声称已访问用户没有提供或工具没有返回的资料。`;
-
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) {
+  if (!getSupabaseServerEnv()) {
     return jsonError("Supabase is not configured.", 500);
   }
 
-  const parsed = chatRequestSchema.safeParse(await request.json());
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return jsonError("Invalid JSON body.", 400);
+  }
+
+  const parsed = chatRequestSchema.safeParse(body);
+
   if (!parsed.success) {
     return jsonError("Invalid chat request.", 400);
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getUser();
+
   if (error || !data.user) {
     return jsonError("Unauthorized.", 401);
   }
 
   const admin = createSupabaseAdminClient();
-  const usage = await getUsageSnapshot(admin, data.user.id);
+  const userId = data.user.id;
+  const usage = await getUsageSnapshot(admin, userId);
+
   if (!usage.canSendMessage) {
     return jsonError("今日消息额度已用完。", 429, { usage });
   }
 
-  const { messages, sessionId: requestedSessionId, model: requestedModel, useKnowledge } = parsed.data;
-  const model = getDeepSeekModelId({ model: requestedModel as DeepSeekModelId | undefined });
-  const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
-  const sessionId = await ensureChatSession(admin, data.user.id, {
+  const {
+    messages: unvalidatedMessages,
     sessionId: requestedSessionId,
-    firstMessage: lastUserMessage,
-    model,
+    mode,
+    attachmentIds,
+    useKnowledge,
+    useWeb,
+  } = parsed.data;
+  const validated = await safeValidateUIMessages<UIMessage>({
+    messages: unvalidatedMessages,
   });
 
-  const newestMessage = messages[messages.length - 1];
-  if (newestMessage?.role === "user") {
-    await saveChatMessage(admin, data.user.id, sessionId, newestMessage);
+  if (!validated.success) {
+    return jsonError("Invalid chat messages.", 400);
   }
 
-  const tools = useKnowledge
-    ? createLxueTools({
-        client: admin,
-        userId: data.user.id,
-        sessionId,
-        webEnabled: false,
-      })
-    : undefined;
+  const messages = validated.data;
+  const newestMessage = messages[messages.length - 1];
+
+  if (newestMessage?.role !== "user") {
+    return jsonError("The newest chat message must be from the user.", 400);
+  }
+
+  const initialGeneration = buildChatGenerationConfig({
+    mode,
+    userId,
+    evidence: [],
+  });
+  const { data: existingSession, error: sessionError } = await admin
+    .from("chat_sessions")
+    .select("user_id")
+    .eq("id", requestedSessionId)
+    .maybeSingle();
+
+  if (sessionError) {
+    return jsonError("Unable to validate the chat session.", 500);
+  }
+
+  if (existingSession && existingSession.user_id !== userId) {
+    return jsonError("Chat session does not belong to this user.", 403);
+  }
+
+  const sessionId = await ensureChatSession(admin, userId, {
+    sessionId: requestedSessionId,
+    firstMessage: newestMessage,
+    model: initialGeneration.model,
+  });
+  const uniqueAttachmentIds = [...new Set(attachmentIds)];
+  const attachmentEvidence = await loadReadyAttachments(
+    admin,
+    userId,
+    sessionId,
+    uniqueAttachmentIds,
+  );
+
+  if (attachmentEvidence.length !== uniqueAttachmentIds.length) {
+    return jsonError(
+      "One or more image attachments are unavailable or not ready.",
+      400,
+    );
+  }
+
+  const tools = createLxueTools({
+    client: admin,
+    userId,
+    sessionId,
+    knowledgeEnabled: useKnowledge,
+    webEnabled: useWeb,
+  });
+
+  await saveChatMessage(admin, userId, sessionId, newestMessage, {
+    attachmentIds: uniqueAttachmentIds,
+  });
+
+  const generation = buildChatGenerationConfig({
+    mode,
+    userId,
+    evidence: attachmentEvidence,
+  });
   const modelMessages = await convertToModelMessages(messages, {
     tools,
     ignoreIncompleteToolCalls: true,
   });
-
+  const startedAt = Date.now();
   const result = streamText({
-    model: getDeepSeekLanguageModel(model),
-    system: SYSTEM_PROMPT,
+    model: getDeepSeekLanguageModel(
+      generation.model,
+      generation.providerRequestBody,
+    ),
+    system: generation.system,
     messages: modelMessages,
     tools,
     stopWhen: stepCountIs(5),
-    temperature: 0.4,
+    ...("temperature" in generation
+      ? { temperature: generation.temperature }
+      : {}),
+    onFinish: async ({ totalUsage, steps, finishReason, text }) => {
+      const toolCount = steps.reduce(
+        (sum, step) => sum + step.toolCalls.length,
+        0,
+      );
+
+      await Promise.all([
+        recordUsageEvent(admin, userId, MESSAGE_EVENT_TYPE, 1, {
+          sessionId,
+          mode,
+          model: generation.model,
+        }),
+        recordUsageEvent(
+          admin,
+          userId,
+          MODEL_GENERATION_EVENT_TYPE,
+          1,
+          {
+            sessionId,
+            mode,
+            model: generation.model,
+            status: text.trim() ? "success" : "empty_response",
+            durationMs: Date.now() - startedAt,
+            inputTokens: totalUsage.inputTokens ?? null,
+            outputTokens: totalUsage.outputTokens ?? null,
+            totalTokens: totalUsage.totalTokens ?? null,
+            cacheReadTokens:
+              totalUsage.inputTokenDetails.cacheReadTokens ?? null,
+            cacheWriteTokens:
+              totalUsage.inputTokenDetails.cacheWriteTokens ?? null,
+            reasoningTokens:
+              totalUsage.outputTokenDetails.reasoningTokens ?? null,
+            toolCount,
+            finishReason,
+          },
+        ),
+      ]);
+    },
+    onError: async ({ error: streamError }) => {
+      await recordUsageEvent(
+        admin,
+        userId,
+        MODEL_GENERATION_EVENT_TYPE,
+        1,
+        {
+          sessionId,
+          mode,
+          model: generation.model,
+          status: "failed",
+          errorCode: classifyDeepSeekError(streamError),
+          durationMs: Date.now() - startedAt,
+        },
+      );
+    },
   });
 
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
+    sendReasoning: mode === "thinking",
+    sendSources: true,
+    messageMetadata: ({ part }) =>
+      part.type === "finish"
+        ? {
+            mode,
+            model: generation.model,
+            totalUsage: part.totalUsage,
+          }
+        : undefined,
     onFinish: async ({ responseMessage, isAborted }) => {
       if (!isAborted) {
-        await saveChatMessage(admin, data.user.id, sessionId, responseMessage);
-        await recordUsageEvent(admin, data.user.id, MESSAGE_EVENT_TYPE, 1, {
-          sessionId,
-          model,
-        });
+        await saveChatMessage(admin, userId, sessionId, responseMessage);
       }
     },
-    onError: (streamError) => {
-      if (streamError instanceof Error) {
-        return streamError.message;
-      }
-      return "零雪AI暂时无法完成回复。";
-    },
+    onError: getChatErrorMessage,
   });
 }
 
-function jsonError(message: string, status: number, extra?: Record<string, unknown>) {
+function getChatErrorMessage(error: unknown) {
+  switch (classifyDeepSeekError(error)) {
+    case "auth_error":
+      return "零雪AI 的模型凭证无效，请联系管理员检查配置。";
+    case "quota_error":
+      return "零雪AI 的模型额度不足，请稍后再试。";
+    case "rate_limited":
+      return "请求过于频繁，请稍后重试。";
+    case "provider_timeout":
+      return "模型响应超时，请重试。";
+    case "empty_response":
+      return "模型没有返回有效内容，请重试。";
+    case "invalid_tool_call":
+      return "工具调用参数无效，请换一种说法重试。";
+    case "provider_unavailable":
+      return "零雪AI 暂时无法完成回复，请稍后重试。";
+  }
+}
+
+function jsonError(
+  message: string,
+  status: number,
+  extra?: Record<string, unknown>,
+) {
   return Response.json({ error: message, ...extra }, { status });
 }

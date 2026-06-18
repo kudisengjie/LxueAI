@@ -48,17 +48,57 @@ export async function ensureChatSession(client: Client, userId: string, options:
   return data.id;
 }
 
-export async function saveChatMessage(client: Client, userId: string, sessionId: string, message: UIMessage) {
-  await client.from("chat_messages").insert({
-    session_id: sessionId,
-    user_id: userId,
-    role: message.role,
-    content: getMessageText(message),
-    parts: message.parts as Json,
-    metadata: (message.metadata ?? null) as Json | null,
-  });
+export async function saveChatMessage(
+  client: Client,
+  userId: string,
+  sessionId: string,
+  message: UIMessage,
+  options: {
+    attachmentIds?: string[];
+  } = {},
+) {
+  const { data, error } = await client
+    .from("chat_messages")
+    .insert({
+      session_id: sessionId,
+      user_id: userId,
+      role: message.role,
+      content: getMessageText(message),
+      parts: message.parts as Json,
+      metadata: (message.metadata ?? null) as Json | null,
+    })
+    .select("id")
+    .single();
 
-  await client.from("chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId).eq("user_id", userId);
+  if (error) {
+    throw error;
+  }
+
+  if (options.attachmentIds?.length) {
+    const { error: attachmentError } = await client
+      .from("message_attachments")
+      .update({ message_id: data.id })
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .eq("status", "ready")
+      .in("id", options.attachmentIds);
+
+    if (attachmentError) {
+      throw attachmentError;
+    }
+  }
+
+  const { error: sessionError } = await client
+    .from("chat_sessions")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+
+  if (sessionError) {
+    throw sessionError;
+  }
+
+  return data.id;
 }
 
 export async function listRecentSessions(client: Client, userId: string) {

@@ -5,6 +5,7 @@ import { DEFAULT_USER_QUOTA, type UserQuota, getRemainingMessages, isQuotaExceed
 import type { Database, Json } from "@/lib/supabase/types";
 
 export const MESSAGE_EVENT_TYPE = "message";
+export const MODEL_GENERATION_EVENT_TYPE = "model_generation";
 export const UPLOAD_EVENT_TYPE = "upload_bytes";
 
 type Client = SupabaseClient<Database>;
