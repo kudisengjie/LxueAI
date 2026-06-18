@@ -12,3 +12,5 @@ yarn-error.log*
 pnpm-debug.log*
 .tmp-*.log
 output/playwright/
+.superpowers/
+.playwright-cli/
