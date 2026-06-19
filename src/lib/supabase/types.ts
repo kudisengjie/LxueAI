@@ -131,8 +131,8 @@ export interface Database {
           encryption_nonce: string;
           encryption_tag: string;
           encryption_version: number;
-          fingerprint: string;
-          last4: string;
+          secret_fingerprint: string;
+          secret_last4: string;
           base_url: string | null;
           enabled: boolean;
           allow_fallback: boolean;
@@ -149,8 +149,8 @@ export interface Database {
           encryption_nonce: string;
           encryption_tag: string;
           encryption_version?: number;
-          fingerprint: string;
-          last4: string;
+          secret_fingerprint: string;
+          secret_last4: string;
           base_url?: string | null;
           enabled?: boolean;
           allow_fallback?: boolean;
@@ -167,8 +167,8 @@ export interface Database {
           encryption_nonce?: string;
           encryption_tag?: string;
           encryption_version?: number;
-          fingerprint?: string;
-          last4?: string;
+          secret_fingerprint?: string;
+          secret_last4?: string;
           base_url?: string | null;
           enabled?: boolean;
           allow_fallback?: boolean;
@@ -197,8 +197,8 @@ export interface Database {
           encryption_nonce: string;
           encryption_tag: string;
           encryption_version: number;
-          fingerprint: string;
-          last4: string;
+          secret_fingerprint: string;
+          secret_last4: string;
           base_url: string | null;
           enabled: boolean;
           allow_platform_fallback: boolean;
@@ -215,8 +215,8 @@ export interface Database {
           encryption_nonce: string;
           encryption_tag: string;
           encryption_version?: number;
-          fingerprint: string;
-          last4: string;
+          secret_fingerprint: string;
+          secret_last4: string;
           base_url?: string | null;
           enabled?: boolean;
           allow_platform_fallback?: boolean;
@@ -233,8 +233,8 @@ export interface Database {
           encryption_nonce?: string;
           encryption_tag?: string;
           encryption_version?: number;
-          fingerprint?: string;
-          last4?: string;
+          secret_fingerprint?: string;
+          secret_last4?: string;
           base_url?: string | null;
           enabled?: boolean;
           allow_platform_fallback?: boolean;

@@ -54,8 +54,8 @@ create table public.platform_provider_credentials (
   encryption_nonce text not null,
   encryption_tag text not null,
   encryption_version integer not null default 1 check (encryption_version > 0),
-  fingerprint text not null,
-  last4 text not null check (char_length(last4) = 4),
+  secret_fingerprint text not null,
+  secret_last4 text not null check (char_length(secret_last4) = 4),
   base_url text,
   enabled boolean not null default true,
   allow_fallback boolean not null default true,
@@ -75,8 +75,8 @@ create table public.user_provider_credentials (
   encryption_nonce text not null,
   encryption_tag text not null,
   encryption_version integer not null default 1 check (encryption_version > 0),
-  fingerprint text not null,
-  last4 text not null check (char_length(last4) = 4),
+  secret_fingerprint text not null,
+  secret_last4 text not null check (char_length(secret_last4) = 4),
   base_url text,
   enabled boolean not null default true,
   allow_platform_fallback boolean not null default true,
@@ -85,7 +85,7 @@ create table public.user_provider_credentials (
   last_validated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, provider_id, fingerprint)
+  unique (user_id, provider_id, secret_fingerprint)
 );
 
 create table public.credential_models (
