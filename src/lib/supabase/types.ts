@@ -138,7 +138,7 @@ export interface Database {
           allow_fallback: boolean;
           last_validation_status: CredentialValidationStatus;
           last_validated_at: string | null;
-          created_by: string;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -156,7 +156,7 @@ export interface Database {
           allow_fallback?: boolean;
           last_validation_status?: CredentialValidationStatus;
           last_validated_at?: string | null;
-          created_by: string;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -174,7 +174,7 @@ export interface Database {
           allow_fallback?: boolean;
           last_validation_status?: CredentialValidationStatus;
           last_validated_at?: string | null;
-          created_by?: string;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -182,7 +182,7 @@ export interface Database {
           {
             foreignKeyName: "platform_provider_credentials_provider_id_fkey";
             columns: ["provider_id"];
-            isOneToOne: false;
+            isOneToOne: true;
             referencedRelation: "ai_providers";
             referencedColumns: ["id"];
           },
@@ -258,7 +258,14 @@ export interface Database {
           id: string;
           user_credential_id: string | null;
           platform_credential_id: string | null;
+          provider_id: string;
           provider_model_id: string;
+          model_id: string;
+          display_name: string;
+          capabilities: ProviderCapability[];
+          context_window: number | null;
+          source: ProviderModelSource;
+          metadata: Json;
           enabled: boolean;
           discovery_status: ProviderAvailability;
           last_checked_at: string;
@@ -269,7 +276,14 @@ export interface Database {
           id?: string;
           user_credential_id?: string | null;
           platform_credential_id?: string | null;
+          provider_id: string;
           provider_model_id: string;
+          model_id: string;
+          display_name: string;
+          capabilities?: ProviderCapability[];
+          context_window?: number | null;
+          source: ProviderModelSource;
+          metadata?: Json;
           enabled?: boolean;
           discovery_status?: ProviderAvailability;
           last_checked_at?: string;
@@ -280,7 +294,14 @@ export interface Database {
           id?: string;
           user_credential_id?: string | null;
           platform_credential_id?: string | null;
+          provider_id?: string;
           provider_model_id?: string;
+          model_id?: string;
+          display_name?: string;
+          capabilities?: ProviderCapability[];
+          context_window?: number | null;
+          source?: ProviderModelSource;
+          metadata?: Json;
           enabled?: boolean;
           discovery_status?: ProviderAvailability;
           last_checked_at?: string;
@@ -289,25 +310,32 @@ export interface Database {
         };
         Relationships: [
           {
-            foreignKeyName: "credential_models_platform_credential_id_fkey";
-            columns: ["platform_credential_id"];
+            foreignKeyName: "credential_models_platform_credential_provider_fkey";
+            columns: ["platform_credential_id", "provider_id"];
             isOneToOne: false;
             referencedRelation: "platform_provider_credentials";
+            referencedColumns: ["id", "provider_id"];
+          },
+          {
+            foreignKeyName: "credential_models_provider_id_fkey";
+            columns: ["provider_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_providers";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "credential_models_provider_model_id_fkey";
-            columns: ["provider_model_id"];
+            foreignKeyName: "credential_models_provider_model_provider_fkey";
+            columns: ["provider_model_id", "provider_id"];
             isOneToOne: false;
             referencedRelation: "ai_provider_models";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "provider_id"];
           },
           {
-            foreignKeyName: "credential_models_user_credential_id_fkey";
-            columns: ["user_credential_id"];
+            foreignKeyName: "credential_models_user_credential_provider_fkey";
+            columns: ["user_credential_id", "provider_id"];
             isOneToOne: false;
             referencedRelation: "user_provider_credentials";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "provider_id"];
           },
         ];
       };
@@ -360,7 +388,7 @@ export interface Database {
       };
       ai_platform_settings: {
         Row: {
-          id: boolean;
+          id: true;
           user_credentials_enabled: boolean;
           custom_openai_enabled: boolean;
           user_key_bypasses_daily_quota: boolean;
@@ -368,7 +396,7 @@ export interface Database {
           updated_at: string;
         };
         Insert: {
-          id?: boolean;
+          id?: true;
           user_credentials_enabled?: boolean;
           custom_openai_enabled?: boolean;
           user_key_bypasses_daily_quota?: boolean;
@@ -376,7 +404,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: {
-          id?: boolean;
+          id?: true;
           user_credentials_enabled?: boolean;
           custom_openai_enabled?: boolean;
           user_key_bypasses_daily_quota?: boolean;
@@ -440,11 +468,11 @@ export interface Database {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "provider_usage_events_provider_model_id_fkey";
-            columns: ["provider_model_id"];
+            foreignKeyName: "provider_usage_events_provider_model_provider_fkey";
+            columns: ["provider_model_id", "provider_id"];
             isOneToOne: false;
             referencedRelation: "ai_provider_models";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "provider_id"];
           },
           {
             foreignKeyName: "provider_usage_events_session_id_fkey";
@@ -458,7 +486,7 @@ export interface Database {
       admin_audit_events: {
         Row: {
           id: string;
-          admin_user_id: string;
+          admin_user_id: string | null;
           action: string;
           target_type: string;
           target_id: string | null;
@@ -467,7 +495,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          admin_user_id: string;
+          admin_user_id?: string | null;
           action: string;
           target_type: string;
           target_id?: string | null;
@@ -476,7 +504,7 @@ export interface Database {
         };
         Update: {
           id?: string;
-          admin_user_id?: string;
+          admin_user_id?: string | null;
           action?: string;
           target_type?: string;
           target_id?: string | null;

@@ -1,7 +1,7 @@
 -- Restrict profile writes to safe self-service columns. The existing RLS
 -- policy still limits updates to the authenticated user's own row.
 revoke insert, update, delete on public.profiles from authenticated;
-grant update (email, display_name, updated_at) on public.profiles to authenticated;
+grant update (display_name, updated_at) on public.profiles to authenticated;
 
 create table public.ai_providers (
   id uuid primary key default gen_random_uuid(),
@@ -44,7 +44,8 @@ create table public.ai_provider_models (
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (provider_id, model_id)
+  unique (provider_id, model_id),
+  unique (id, provider_id)
 );
 
 create table public.platform_provider_credentials (
@@ -62,9 +63,11 @@ create table public.platform_provider_credentials (
   last_validation_status text not null default 'unverified'
     check (last_validation_status in ('unverified', 'valid', 'invalid', 'unavailable')),
   last_validated_at timestamptz,
-  created_by uuid not null references auth.users(id),
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (provider_id),
+  unique (id, provider_id)
 );
 
 create table public.user_provider_credentials (
@@ -85,14 +88,32 @@ create table public.user_provider_credentials (
   last_validated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, provider_id, secret_fingerprint)
+  unique (user_id, provider_id),
+  unique (id, provider_id)
 );
 
 create table public.credential_models (
   id uuid primary key default gen_random_uuid(),
-  user_credential_id uuid references public.user_provider_credentials(id) on delete cascade,
-  platform_credential_id uuid references public.platform_provider_credentials(id) on delete cascade,
-  provider_model_id uuid not null references public.ai_provider_models(id) on delete cascade,
+  user_credential_id uuid,
+  platform_credential_id uuid,
+  provider_id uuid not null references public.ai_providers(id) on delete cascade,
+  provider_model_id uuid not null,
+  model_id text not null,
+  display_name text not null,
+  capabilities text[] not null default '{}'::text[]
+    check (
+      capabilities <@ array[
+        'chat',
+        'reasoning',
+        'vision',
+        'tools',
+        'embedding',
+        'web_search'
+      ]::text[]
+    ),
+  context_window integer check (context_window is null or context_window > 0),
+  source text not null check (source in ('provider_api', 'official_catalog')),
+  metadata jsonb not null default '{}'::jsonb,
   enabled boolean not null default true,
   discovery_status text not null default 'available'
     check (discovery_status in ('available', 'unverified', 'unavailable')),
@@ -100,6 +121,18 @@ create table public.credential_models (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check ((user_credential_id is null) <> (platform_credential_id is null)),
+  constraint credential_models_provider_model_provider_fkey
+    foreign key (provider_model_id, provider_id)
+    references public.ai_provider_models(id, provider_id)
+    on delete cascade,
+  constraint credential_models_user_credential_provider_fkey
+    foreign key (user_credential_id, provider_id)
+    references public.user_provider_credentials(id, provider_id)
+    on delete cascade,
+  constraint credential_models_platform_credential_provider_fkey
+    foreign key (platform_credential_id, provider_id)
+    references public.platform_provider_credentials(id, provider_id)
+    on delete cascade,
   unique nulls not distinct (
     user_credential_id,
     platform_credential_id,
@@ -140,7 +173,7 @@ create table public.ai_platform_settings (
   user_credentials_enabled boolean not null default true,
   custom_openai_enabled boolean not null default true,
   user_key_bypasses_daily_quota boolean not null default true,
-  updated_by uuid references auth.users(id),
+  updated_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 
@@ -152,7 +185,7 @@ create table public.provider_usage_events (
   user_id uuid not null references auth.users(id) on delete cascade,
   session_id uuid references public.chat_sessions(id) on delete set null,
   provider_id uuid not null references public.ai_providers(id),
-  provider_model_id uuid references public.ai_provider_models(id),
+  provider_model_id uuid,
   capability text not null
     check (
       capability in (
@@ -170,12 +203,15 @@ create table public.provider_usage_events (
   duration_ms integer not null default 0 check (duration_ms >= 0),
   input_tokens integer check (input_tokens is null or input_tokens >= 0),
   output_tokens integer check (output_tokens is null or output_tokens >= 0),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint provider_usage_events_provider_model_provider_fkey
+    foreign key (provider_model_id, provider_id)
+    references public.ai_provider_models(id, provider_id)
 );
 
 create table public.admin_audit_events (
   id uuid primary key default gen_random_uuid(),
-  admin_user_id uuid not null references auth.users(id),
+  admin_user_id uuid references auth.users(id) on delete set null,
   action text not null,
   target_type text not null,
   target_id text,
@@ -194,19 +230,13 @@ create table public.api_rate_limit_events (
 alter table public.chat_sessions
   add column provider_model_id uuid references public.ai_provider_models(id);
 
-create index ai_providers_enabled_idx
-  on public.ai_providers(id)
-  where enabled;
-
 create index ai_provider_models_provider_status_idx
-  on public.ai_provider_models(provider_id, admin_enabled, availability);
-
-create index ai_provider_models_authenticated_select_idx
-  on public.ai_provider_models(id)
-  where admin_enabled and availability <> 'unavailable';
-
-create index platform_provider_credentials_provider_idx
-  on public.platform_provider_credentials(provider_id, enabled);
+  on public.ai_provider_models(
+    provider_id,
+    source,
+    admin_enabled,
+    availability
+  );
 
 create index platform_provider_credentials_created_by_idx
   on public.platform_provider_credentials(created_by);
@@ -218,15 +248,18 @@ create index user_provider_credentials_provider_idx
   on public.user_provider_credentials(provider_id);
 
 create index credential_models_user_credential_idx
-  on public.credential_models(user_credential_id)
+  on public.credential_models(user_credential_id, provider_id)
   where user_credential_id is not null;
 
 create index credential_models_platform_credential_idx
-  on public.credential_models(platform_credential_id)
+  on public.credential_models(platform_credential_id, provider_id)
   where platform_credential_id is not null;
 
 create index credential_models_provider_model_idx
-  on public.credential_models(provider_model_id);
+  on public.credential_models(provider_model_id, provider_id);
+
+create index credential_models_provider_source_status_idx
+  on public.credential_models(provider_id, source, discovery_status);
 
 create index model_preferences_user_scope_idx
   on public.model_preferences(scope, user_id)
@@ -247,10 +280,7 @@ create index provider_usage_events_session_idx
   where session_id is not null;
 
 create index provider_usage_events_provider_model_idx
-  on public.provider_usage_events(provider_id, provider_model_id);
-
-create index provider_usage_events_model_idx
-  on public.provider_usage_events(provider_model_id)
+  on public.provider_usage_events(provider_model_id, provider_id)
   where provider_model_id is not null;
 
 create index admin_audit_events_created_idx
@@ -319,7 +349,17 @@ create policy "enabled models are readable"
   on public.ai_provider_models
   for select
   to authenticated
-  using (admin_enabled and availability <> 'unavailable');
+  using (
+    source = 'official_catalog'
+    and admin_enabled
+    and availability <> 'unavailable'
+    and exists (
+      select 1
+      from public.ai_providers provider
+      where provider.id = ai_provider_models.provider_id
+        and provider.enabled
+    )
+  );
 
 create policy "users read own model preferences"
   on public.model_preferences
@@ -363,7 +403,16 @@ grant select, insert, update, delete on table
   public.user_provider_credentials,
   public.credential_models,
   public.model_preferences,
-  public.ai_platform_settings,
+  public.ai_platform_settings
+to service_role;
+
+revoke all privileges on table
+  public.provider_usage_events,
+  public.admin_audit_events,
+  public.api_rate_limit_events
+from service_role;
+
+grant select, insert on table
   public.provider_usage_events,
   public.admin_audit_events,
   public.api_rate_limit_events
@@ -481,7 +530,7 @@ with model_seed (
       'deepseek',
       'deepseek-v4-flash',
       'DeepSeek V4 Flash',
-      array['chat', 'tools']::text[]
+      array['chat', 'reasoning', 'tools']::text[]
     ),
     (
       'deepseek',
