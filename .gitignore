@@ -13,4 +13,5 @@ pnpm-debug.log*
 .tmp-*.log
 output/playwright/
 .superpowers/
+.worktrees/
 .playwright-cli/
