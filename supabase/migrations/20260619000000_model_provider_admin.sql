@@ -1,7 +1,7 @@
 -- Restrict profile writes to safe self-service columns. The existing RLS
 -- policy still limits updates to the authenticated user's own row.
 revoke insert, update, delete on public.profiles from authenticated;
-grant update (display_name, updated_at) on public.profiles to authenticated;
+grant update (display_name) on public.profiles to authenticated;
 
 create table public.ai_providers (
   id uuid primary key default gen_random_uuid(),
