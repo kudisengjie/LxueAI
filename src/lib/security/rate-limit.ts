@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { ProviderError } from "@/lib/providers/errors";
 import type { Database } from "@/lib/supabase/types";
 
 export const rateLimitPolicies = {
@@ -17,16 +18,6 @@ export const rateLimitPolicies = {
   },
   adminMutation: { windowMs: 60_000, maxRequests: 30 },
 } as const;
-
-export class RateLimitExceededError extends Error {
-  readonly code = "rate_limited";
-  readonly status = 429;
-
-  constructor() {
-    super("请求过于频繁，请稍后重试。");
-    this.name = "RateLimitExceededError";
-  }
-}
 
 export function isRateLimitExceeded(
   count: number,
@@ -69,7 +60,11 @@ export async function enforceRateLimit(input: {
     throw error;
   }
   if (isRateLimitExceeded(count ?? 0, policy)) {
-    throw new RateLimitExceededError();
+    throw new ProviderError(
+      "rate_limited",
+      "请求过于频繁，请稍后重试。",
+      429,
+    );
   }
 
   const { error: insertError } = await input.client
