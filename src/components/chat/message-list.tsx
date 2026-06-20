@@ -1,7 +1,8 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { Bot, Loader2, RefreshCw, Wrench } from "lucide-react";
+import { Loader2, RefreshCw, Wrench } from "lucide-react";
+import Image from "next/image";
 
 import { Conversation } from "@/components/ai-elements/conversation";
 import {
@@ -85,7 +86,14 @@ export function MessageList(props: {
     <Conversation>
       {props.messages.length === 0 ? (
         <div className="empty-state">
-          <Bot aria-hidden="true" size={28} />
+          <Image
+            src="/lxueai-logo.png"
+            alt="零雪AI"
+            className="empty-state-logo"
+            width={76}
+            height={76}
+            priority
+          />
           <h1>零雪AI</h1>
           <p>
             {props.authenticated

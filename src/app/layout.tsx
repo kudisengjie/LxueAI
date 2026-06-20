@@ -3,9 +3,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "零雪AI",
-  description: "零雪AI 对话工作台",
+  description: "零雪AI 智能工作台",
   icons: {
-    icon: "/lxue-crystal.svg",
+    icon: "/lxueai-logo.png",
   },
 };
 

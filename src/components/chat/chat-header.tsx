@@ -1,6 +1,7 @@
 "use client";
 
-import { Brain, Menu, PanelRight, Snowflake, Zap } from "lucide-react";
+import { Brain, Menu, PanelRight, Zap } from "lucide-react";
+import Image from "next/image";
 
 import type { ChatMode } from "./types";
 
@@ -22,7 +23,13 @@ export function ChatHeader(props: {
       </button>
 
       <div className="topbar-title">
-        <Snowflake aria-hidden="true" size={18} />
+        <Image
+          src="/lxueai-logo.png"
+          alt=""
+          className="topbar-logo"
+          width={24}
+          height={24}
+        />
         <span>零雪AI 对话</span>
       </div>
 

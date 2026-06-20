@@ -20,8 +20,8 @@ export function HistorySidebar(props: {
     >
       <div className="brand-block">
         <Image
-          src="/lxue-crystal.svg"
-          alt=""
+          src="/lxueai-logo.png"
+          alt="零雪AI"
           className="brand-crystal"
           width={42}
           height={42}
@@ -29,7 +29,7 @@ export function HistorySidebar(props: {
         />
         <div>
           <strong>零雪AI</strong>
-          <span>Trusted DeepSeek Workspace</span>
+          <span>多模型智能工作台</span>
         </div>
       </div>
 
