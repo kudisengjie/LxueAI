@@ -275,6 +275,9 @@ create index ai_platform_settings_updated_by_idx
 create index provider_usage_events_user_created_idx
   on public.provider_usage_events(user_id, created_at desc);
 
+create index provider_usage_events_provider_created_idx
+  on public.provider_usage_events(provider_id, created_at desc);
+
 create index provider_usage_events_session_idx
   on public.provider_usage_events(session_id)
   where session_id is not null;
