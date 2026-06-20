@@ -182,7 +182,7 @@ values (true);
 
 create table public.provider_usage_events (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
   session_id uuid references public.chat_sessions(id) on delete set null,
   provider_id uuid not null references public.ai_providers(id),
   provider_model_id uuid,
@@ -221,7 +221,7 @@ create table public.admin_audit_events (
 
 create table public.api_rate_limit_events (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
   ip_hash text not null,
   action text not null,
   created_at timestamptz not null default now()

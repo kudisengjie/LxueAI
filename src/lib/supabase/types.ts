@@ -416,7 +416,7 @@ export interface Database {
       provider_usage_events: {
         Row: {
           id: string;
-          user_id: string;
+          user_id: string | null;
           session_id: string | null;
           provider_id: string;
           provider_model_id: string | null;
@@ -431,7 +431,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          user_id: string;
+          user_id?: string | null;
           session_id?: string | null;
           provider_id: string;
           provider_model_id?: string | null;
@@ -446,7 +446,7 @@ export interface Database {
         };
         Update: {
           id?: string;
-          user_id?: string;
+          user_id?: string | null;
           session_id?: string | null;
           provider_id?: string;
           provider_model_id?: string | null;
