@@ -141,6 +141,9 @@ describe("provider credential security", () => {
       encryptCredential("sk-secret\n7X2A", { key, version: 1 }),
     ).toThrow("Credential cannot contain control characters.");
     expect(() =>
+      encryptCredential("\nsk-secret-7X2A", { key, version: 1 }),
+    ).toThrow("Credential cannot contain control characters.");
+    expect(() =>
       encryptCredential("sk-secret-7X2A", {
         key: Buffer.alloc(31),
         version: 1,

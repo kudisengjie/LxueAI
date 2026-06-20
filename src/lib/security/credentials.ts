@@ -38,6 +38,9 @@ function assertVersion(version: number) {
 }
 
 function normalizeCredential(secret: string) {
+  if (CONTROL_CHARACTER_PATTERN.test(secret)) {
+    throw new Error("Credential cannot contain control characters.");
+  }
   const normalized = secret.trim();
   const characters = [...normalized];
 
@@ -49,10 +52,6 @@ function normalizeCredential(secret: string) {
       `Credential must be between ${MIN_CREDENTIAL_CHARACTERS} and ${MAX_CREDENTIAL_CHARACTERS} characters.`,
     );
   }
-  if (CONTROL_CHARACTER_PATTERN.test(normalized)) {
-    throw new Error("Credential cannot contain control characters.");
-  }
-
   return { normalized, characters };
 }
 
