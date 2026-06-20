@@ -45,6 +45,43 @@ export function requireSupabaseServerEnv(): SupabaseServerEnv {
   return env;
 }
 
+export function requireCredentialEncryptionEnv() {
+  const encodedKey = process.env.MODEL_CREDENTIALS_MASTER_KEY?.trim();
+  const version = Number(
+    process.env.MODEL_CREDENTIALS_KEY_VERSION ?? "1",
+  );
+
+  if (!encodedKey || !Number.isInteger(version) || version < 1) {
+    throw new Error("Missing or invalid credential encryption environment.");
+  }
+
+  const hasOnlyBase64Characters = /^[A-Za-z0-9+/]*={0,2}$/.test(
+    encodedKey,
+  );
+  const hasValidLength =
+    encodedKey.length % 4 !== 1 &&
+    (!encodedKey.includes("=") || encodedKey.length % 4 === 0);
+  const key = Buffer.from(encodedKey, "base64");
+  const canonicalKey = key.toString("base64").replace(/=+$/, "");
+  const canonicalInput = encodedKey.replace(/=+$/, "");
+
+  if (
+    !hasOnlyBase64Characters ||
+    !hasValidLength ||
+    canonicalKey !== canonicalInput
+  ) {
+    throw new Error("MODEL_CREDENTIALS_MASTER_KEY must be valid base64.");
+  }
+
+  if (key.length !== 32) {
+    throw new Error(
+      "MODEL_CREDENTIALS_MASTER_KEY must decode to 32 bytes.",
+    );
+  }
+
+  return { key, version };
+}
+
 export function isSupabaseConfigured() {
   return Boolean(getSupabasePublicEnv());
 }
