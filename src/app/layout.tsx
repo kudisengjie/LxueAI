@@ -5,7 +5,9 @@ export const metadata: Metadata = {
   title: "零雪AI",
   description: "零雪AI 智能工作台",
   icons: {
-    icon: "/lxueai-logo.png",
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/lxueai-logo.png",
   },
 };
 
