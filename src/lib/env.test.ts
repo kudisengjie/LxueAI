@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { requireCredentialEncryptionEnv } from "./env";
+import {
+  getWorkspaceFeatureFlags,
+  requireCredentialEncryptionEnv,
+} from "./env";
 
 const originalMasterKey = process.env.MODEL_CREDENTIALS_MASTER_KEY;
 const originalKeyVersion = process.env.MODEL_CREDENTIALS_KEY_VERSION;
+const originalImageGeneration = process.env.IMAGE_GENERATION_ENABLED;
+const originalVideoGeneration = process.env.VIDEO_GENERATION_ENABLED;
 
 afterEach(() => {
   if (originalMasterKey === undefined) {
@@ -17,6 +22,53 @@ afterEach(() => {
   } else {
     process.env.MODEL_CREDENTIALS_KEY_VERSION = originalKeyVersion;
   }
+
+  if (originalImageGeneration === undefined) {
+    delete process.env.IMAGE_GENERATION_ENABLED;
+  } else {
+    process.env.IMAGE_GENERATION_ENABLED = originalImageGeneration;
+  }
+
+  if (originalVideoGeneration === undefined) {
+    delete process.env.VIDEO_GENERATION_ENABLED;
+  } else {
+    process.env.VIDEO_GENERATION_ENABLED = originalVideoGeneration;
+  }
+});
+
+describe("getWorkspaceFeatureFlags", () => {
+  it("treats only trimmed case-insensitive true as enabled", () => {
+    process.env.IMAGE_GENERATION_ENABLED = " TRUE ";
+    process.env.VIDEO_GENERATION_ENABLED = "true";
+
+    expect(getWorkspaceFeatureFlags()).toEqual({
+      imageGeneration: true,
+      videoGeneration: true,
+    });
+  });
+
+  it.each(["false", "1", "yes", "", " true-ish "])(
+    "treats %j as disabled",
+    (value) => {
+      process.env.IMAGE_GENERATION_ENABLED = value;
+      process.env.VIDEO_GENERATION_ENABLED = value;
+
+      expect(getWorkspaceFeatureFlags()).toEqual({
+        imageGeneration: false,
+        videoGeneration: false,
+      });
+    },
+  );
+
+  it("defaults missing generation flags to disabled", () => {
+    delete process.env.IMAGE_GENERATION_ENABLED;
+    delete process.env.VIDEO_GENERATION_ENABLED;
+
+    expect(getWorkspaceFeatureFlags()).toEqual({
+      imageGeneration: false,
+      videoGeneration: false,
+    });
+  });
 });
 
 describe("requireCredentialEncryptionEnv", () => {

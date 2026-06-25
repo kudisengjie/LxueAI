@@ -82,6 +82,17 @@ export function requireCredentialEncryptionEnv() {
   return { key, version };
 }
 
+function parseBooleanFlag(value: string | undefined) {
+  return value?.trim().toLowerCase() === "true";
+}
+
+export function getWorkspaceFeatureFlags() {
+  return {
+    imageGeneration: parseBooleanFlag(process.env.IMAGE_GENERATION_ENABLED),
+    videoGeneration: parseBooleanFlag(process.env.VIDEO_GENERATION_ENABLED),
+  };
+}
+
 export function isSupabaseConfigured() {
   return Boolean(getSupabasePublicEnv());
 }
