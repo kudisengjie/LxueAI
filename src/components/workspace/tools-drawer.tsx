@@ -41,11 +41,7 @@ export function ToolsDrawer({
           <span>
             <ImagePlus size={15} /> 图片理解已启用
           </span>
-        ) : (
-          <span className="is-muted">
-            <ImagePlus size={15} /> 图片理解未启用
-          </span>
-        )}
+        ) : null}
         <span>
           <Wrench size={15} /> 安全工具调用
         </span>

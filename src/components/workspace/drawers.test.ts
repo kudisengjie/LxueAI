@@ -51,6 +51,7 @@ describe("workspace drawers", () => {
     expect(markup).toContain("联网搜索");
     expect(markup).toContain("知识库检索");
     expect(markup).not.toContain("图片理解已启用");
+    expect(markup).not.toContain("图片理解未启用");
   });
 
   it("renders session model, credential source and usage", () => {
