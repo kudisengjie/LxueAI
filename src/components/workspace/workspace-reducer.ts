@@ -1,4 +1,4 @@
-﻿import type { PendingAttachment } from "@/components/chat/types";
+import type { PendingAttachment } from "@/components/chat/types";
 import type { WorkspaceDrawerId } from "./types";
 
 export interface WorkspaceChatDraft {

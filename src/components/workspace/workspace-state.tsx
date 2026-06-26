@@ -38,16 +38,13 @@ export function WorkspaceStateProvider({
   const activePreviewUrlsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const nextPreviewUrls = new Set(
-      state.pendingAttachments
-        .map((attachment) => attachment.previewUrl)
-        .filter(isObjectUrl),
+    const { nextPreviewUrls, revokedPreviewUrls } = getRevokedPreviewUrls(
+      activePreviewUrlsRef.current,
+      state.pendingAttachments,
     );
 
-    for (const previewUrl of activePreviewUrlsRef.current) {
-      if (!nextPreviewUrls.has(previewUrl)) {
-        revokeObjectUrl(previewUrl);
-      }
+    for (const previewUrl of revokedPreviewUrls) {
+      revokeObjectUrl(previewUrl);
     }
 
     activePreviewUrlsRef.current = nextPreviewUrls;
@@ -88,6 +85,23 @@ export function useWorkspaceState() {
   }
 
   return context;
+}
+
+export function getRevokedPreviewUrls(
+  currentPreviewUrls: ReadonlySet<string>,
+  attachments: ReadonlyArray<{ previewUrl: string }>,
+) {
+  const nextPreviewUrls = new Set(
+    attachments
+      .map((attachment) => attachment.previewUrl)
+      .filter(isObjectUrl),
+  );
+  const revokedPreviewUrls = [...currentPreviewUrls].filter(
+    (previewUrl) =>
+      isObjectUrl(previewUrl) && !nextPreviewUrls.has(previewUrl),
+  );
+
+  return { nextPreviewUrls, revokedPreviewUrls };
 }
 
 function isObjectUrl(previewUrl: string) {
