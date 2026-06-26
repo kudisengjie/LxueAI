@@ -98,3 +98,18 @@ export async function requireAdminUser() {
 
   return user;
 }
+export async function canAccessAdminNavigation() {
+  try {
+    await requireAdminUser();
+    return true;
+  } catch (error) {
+    if (
+      error instanceof AdminAccessError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return false;
+    }
+
+    throw error;
+  }
+}

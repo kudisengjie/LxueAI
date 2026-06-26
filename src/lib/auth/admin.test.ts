@@ -15,6 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import {
   AdminAccessError,
+  canAccessAdminNavigation,
   parseAdminEmails,
   requireAdminUser,
   resolveAdminAccess,
@@ -190,6 +191,51 @@ describe("requireAdminUser", () => {
 
     await expect(requireAdminUser()).rejects.toEqual(
       new Error("Unable to grant administrator access."),
+    );
+  });
+});
+describe("canAccessAdminNavigation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  it("returns false for unauthenticated and forbidden users", async () => {
+    mocks.getCurrentUser.mockResolvedValueOnce(null);
+
+    await expect(canAccessAdminNavigation()).resolves.toBe(false);
+
+    const admin = createAdminClient({ role: "user" });
+    mocks.getCurrentUser.mockResolvedValueOnce({
+      id: "u1",
+      email: "member@example.com",
+    });
+    mocks.createSupabaseAdminClient.mockReturnValueOnce(admin.client);
+
+    await expect(canAccessAdminNavigation()).resolves.toBe(false);
+  });
+
+  it("returns true for administrators", async () => {
+    const user = { id: "u1", email: "owner@example.com" };
+    const admin = createAdminClient({ role: "admin" });
+    mocks.getCurrentUser.mockResolvedValue(user);
+    mocks.createSupabaseAdminClient.mockReturnValue(admin.client);
+
+    await expect(canAccessAdminNavigation()).resolves.toBe(true);
+  });
+
+  it("rethrows unexpected role read failures", async () => {
+    const admin = createAdminClient({
+      roleError: new Error("database unavailable"),
+    });
+    mocks.getCurrentUser.mockResolvedValue({
+      id: "u1",
+      email: "owner@example.com",
+    });
+    mocks.createSupabaseAdminClient.mockReturnValue(admin.client);
+
+    await expect(canAccessAdminNavigation()).rejects.toEqual(
+      new Error("Unable to verify administrator access."),
     );
   });
 });

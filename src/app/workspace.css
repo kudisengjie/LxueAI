@@ -258,3 +258,245 @@
     transition-duration: 0.01ms !important;
   }
 }
+.workspace-shell {
+  display: grid;
+  grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--workspace-bg);
+  color: var(--workspace-text);
+}
+
+.workspace-content {
+  display: grid;
+  min-width: 0;
+  min-height: 100vh;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.workspace-main {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace-main::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: url("/lxueai-snowflake.png") center / min(76vw, 980px) auto no-repeat;
+  opacity: 0.055;
+  pointer-events: none;
+}
+
+.workspace-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  height: 100vh;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  border-right: 1px solid var(--workspace-border);
+  background: rgb(255 255 255 / 82%);
+  padding: 18px;
+  backdrop-filter: blur(20px);
+}
+
+.workspace-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.workspace-sidebar-brand img {
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgb(64 136 194 / 16%);
+}
+
+.workspace-sidebar-brand strong,
+.workspace-sidebar-brand span {
+  display: block;
+}
+
+.workspace-sidebar-brand strong {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.workspace-sidebar-brand span,
+.workspace-section-title,
+.workspace-empty-copy,
+.workspace-account-block {
+  color: var(--workspace-muted);
+  font-size: 12px;
+}
+
+.workspace-new-chat,
+.workspace-nav-link,
+.workspace-session-item,
+.workspace-logout-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--workspace-text);
+  text-decoration: none;
+}
+
+.workspace-new-chat {
+  justify-content: center;
+  min-height: 40px;
+  background: var(--workspace-text);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.workspace-nav {
+  display: grid;
+  gap: 5px;
+}
+
+.workspace-nav-link {
+  min-height: 38px;
+  padding: 0 10px;
+}
+
+.workspace-nav-link:hover,
+.workspace-session-item:hover {
+  border-color: var(--workspace-border);
+  background: var(--workspace-hover);
+}
+
+.workspace-session-section {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workspace-session-list {
+  display: grid;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.workspace-session-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 9px 10px;
+}
+
+.workspace-session-item span,
+.workspace-session-item small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-session-item small {
+  color: var(--workspace-muted);
+  font-size: 11px;
+}
+
+.workspace-account-block {
+  display: grid;
+  gap: 9px;
+  border-top: 1px solid var(--workspace-border);
+  padding-top: 12px;
+}
+
+.workspace-logout-button {
+  width: 100%;
+  min-height: 34px;
+  justify-content: center;
+  background: var(--workspace-panel);
+}
+
+.workspace-header {
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  border-bottom: 1px solid var(--workspace-border);
+  background: rgb(255 255 255 / 72%);
+  padding: 0 22px;
+  backdrop-filter: blur(18px);
+}
+
+.workspace-header-menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: var(--workspace-panel);
+}
+
+.workspace-header-title {
+  display: grid;
+  gap: 2px;
+}
+
+.workspace-header-title .page-eyebrow {
+  margin: 0;
+}
+
+.workspace-header-title strong {
+  font-size: 17px;
+}
+
+.workspace-header-account {
+  margin-left: auto;
+  color: var(--workspace-muted);
+  font-size: 13px;
+}
+
+.workspace-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .workspace-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(86vw, 312px);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 0 24px 80px rgb(20 24 28 / 18%);
+  }
+
+  .workspace-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .workspace-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: block;
+    border: 0;
+    background: rgb(20 24 28 / 28%);
+  }
+
+  .workspace-header-menu {
+    display: inline-flex;
+  }
+}

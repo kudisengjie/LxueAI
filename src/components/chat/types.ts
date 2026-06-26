@@ -15,9 +15,10 @@ export interface PendingAttachment {
 export interface SessionSummary {
   id: string;
   title: string;
-  model: string;
+  providerModelId: string | null;
+  modelDisplayName: string;
   pinned: boolean;
-  updated_at: string;
+  updatedAt: string;
 }
 
 export interface ChatWorkspaceProps {

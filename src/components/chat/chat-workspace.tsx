@@ -22,7 +22,19 @@ import type {
 import { WorkspacePanel } from "./workspace-panel";
 import { getInitialWorkspacePanelTab } from "./workspace-state";
 
-function modeFromModel(model?: string): ChatMode {
+
+function modelIdFromMode(mode: ChatMode) {
+  return mode === "thinking" ? "deepseek-v4-pro" : "deepseek-v4-flash";
+}
+
+function modelDisplayNameFromId(modelId: string) {
+  return modelId === "deepseek-v4-pro"
+    ? "DeepSeek V4 Pro"
+    : modelId === "deepseek-v4-flash"
+      ? "DeepSeek V4 Flash"
+      : modelId;
+}
+function modeFromModel(model?: string | null): ChatMode {
   return model?.includes("pro") ? "thinking" : "fast";
 }
 
@@ -40,7 +52,7 @@ export function ChatWorkspace({
   );
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<ChatMode>(() =>
-    modeFromModel(initialSession?.model),
+    modeFromModel(initialSession?.providerModelId),
   );
   const [useKnowledge, setUseKnowledge] = useState(true);
   const [useWeb, setUseWeb] = useState(false);
@@ -138,7 +150,7 @@ export function ChatWorkspace({
     lastRequestBodyRef.current = null;
     setSessionId(id);
     setMode(
-      modeFromModel(sessions.find((session) => session.id === id)?.model),
+      modeFromModel(sessions.find((session) => session.id === id)?.providerModelId),
     );
     setMobileNavOpen(false);
     setMessages(data.messages);
@@ -248,12 +260,10 @@ export function ChatWorkspace({
           {
             id: sessionId,
             title: text.length > 22 ? `${text.slice(0, 22)}...` : text,
-            model:
-              mode === "thinking"
-                ? "deepseek-v4-pro"
-                : "deepseek-v4-flash",
+            providerModelId: modelIdFromMode(mode),
+            modelDisplayName: modelDisplayNameFromId(modelIdFromMode(mode)),
             pinned: false,
-            updated_at: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
           },
           ...current,
         ]);

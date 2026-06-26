@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UIMessage } from "ai";
+import type { SessionSummary } from "@/components/chat/types";
 import type { Database, Json } from "@/lib/supabase/types";
 
 type Client = SupabaseClient<Database>;
@@ -101,10 +102,39 @@ export async function saveChatMessage(
   return data.id;
 }
 
+
+export function formatSessionModelDisplayName(model: string | null | undefined) {
+  switch (model) {
+    case "deepseek-v4-flash":
+      return "DeepSeek V4 Flash";
+    case "deepseek-v4-pro":
+      return "DeepSeek V4 Pro";
+    default:
+      return model?.trim() || "默认模型";
+  }
+}
+
+function mapSessionSummary(session: {
+  id: string;
+  title: string;
+  model: string;
+  provider_model_id: string | null;
+  pinned: boolean;
+  updated_at: string;
+}): SessionSummary {
+  return {
+    id: session.id,
+    title: session.title,
+    providerModelId: session.provider_model_id ?? session.model,
+    modelDisplayName: formatSessionModelDisplayName(session.model),
+    pinned: session.pinned,
+    updatedAt: session.updated_at,
+  };
+}
 export async function listRecentSessions(client: Client, userId: string) {
   const { data, error } = await client
     .from("chat_sessions")
-    .select("id, title, model, pinned, updated_at")
+    .select("id, title, model, provider_model_id, pinned, updated_at")
     .eq("user_id", userId)
     .is("archived_at", null)
     .order("pinned", { ascending: false })
@@ -115,5 +145,5 @@ export async function listRecentSessions(client: Client, userId: string) {
     return [];
   }
 
-  return data;
+  return data.map(mapSessionSummary);
 }

@@ -61,7 +61,7 @@ export function HistorySidebar(props: {
           >
             <span>{session.title}</span>
             <small>
-              {session.model.includes("pro") ? "深度思考" : "快速"}
+              {(session.providerModelId ?? session.modelDisplayName).includes("pro") ? "深度思考" : "快速"}
             </small>
           </button>
         ))}
