@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { KnowledgeDrawer } from "@/components/workspace/knowledge-drawer";
+import { ChatHeader } from "./chat-header";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 
@@ -56,5 +58,53 @@ describe("chat recovery states", () => {
 
     expect(markup).toContain("模型响应超时");
     expect(markup).toContain("重试");
+  });
+});
+
+describe("Codex style chat header", () => {
+  it("renders the current model, credential source and drawer actions", () => {
+    const markup = renderToStaticMarkup(
+      createElement(ChatHeader, {
+        selectedModelId: "m1",
+        models: [
+          {
+            id: "m1",
+            displayName: "DeepSeek V4 Flash",
+            source: "user",
+            capabilities: ["chat", "reasoning", "tools"],
+          },
+        ],
+        onModelChange: noop,
+        onOpenKnowledge: noop,
+        onOpenTools: noop,
+        onOpenSession: noop,
+        onOpenNavigation: noop,
+      }),
+    );
+
+    expect(markup).toContain("DeepSeek V4 Flash");
+    expect(markup).toContain("用户密钥");
+    expect(markup).toContain("会话信息");
+    expect(markup).toContain("知识库");
+    expect(markup).toContain("工具");
+  });
+});
+
+describe("workspace drawers", () => {
+  it("renders knowledge upload and storage state in a drawer", () => {
+    const markup = renderToStaticMarkup(
+      createElement(KnowledgeDrawer, {
+        open: true,
+        authenticated: true,
+        uploadState: "idle",
+        usage: null,
+        onClose: noop,
+        onUploadKnowledge: async () => undefined,
+      }),
+    );
+
+    expect(markup).toContain("知识库");
+    expect(markup).toContain("上传文档");
+    expect(markup).toContain("存储额度");
   });
 });

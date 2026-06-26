@@ -1,23 +1,41 @@
 "use client";
 
-import { Brain, Menu, PanelRight, Zap } from "lucide-react";
+import { Brain, Database, Menu, PanelRight, Sparkles, Wrench } from "lucide-react";
 import Image from "next/image";
 
-import type { ChatMode } from "./types";
+import type { AvailableChatModel } from "./types";
 
-export function ChatHeader(props: {
-  mode: ChatMode;
-  onModeChange(mode: ChatMode): void;
-  onOpenHistory(): void;
-  onOpenSettings(): void;
-}) {
+interface ChatHeaderProps {
+  selectedModelId: string;
+  models: AvailableChatModel[];
+  onModelChange(modelId: string): void;
+  onOpenKnowledge(): void;
+  onOpenTools(): void;
+  onOpenSession(): void;
+  onOpenNavigation(): void;
+}
+
+export function ChatHeader({
+  selectedModelId,
+  models,
+  onModelChange,
+  onOpenKnowledge,
+  onOpenTools,
+  onOpenSession,
+  onOpenNavigation,
+}: ChatHeaderProps) {
+  const selectedModel =
+    models.find((model) => model.id === selectedModelId) ?? models[0];
+  const sourceLabel = selectedModel?.source === "user" ? "用户密钥" : "平台密钥";
+  const supportsReasoning = selectedModel?.capabilities.includes("reasoning");
+
   return (
-    <header className="topbar">
+    <header className="topbar chat-topbar">
       <button
         className="icon-button mobile-only"
         type="button"
-        onClick={props.onOpenHistory}
-        aria-label="打开历史"
+        onClick={onOpenNavigation}
+        aria-label="打开导航"
       >
         <Menu aria-hidden="true" size={19} />
       </button>
@@ -33,40 +51,51 @@ export function ChatHeader(props: {
         <span>零雪AI 对话</span>
       </div>
 
-      <div
-        className="mode-switch"
-        role="group"
-        aria-label="选择回答模式"
-      >
-        <button
-          className={props.mode === "fast" ? "active" : ""}
-          type="button"
-          aria-pressed={props.mode === "fast"}
-          onClick={() => props.onModeChange("fast")}
+      <label className="model-select-wrap">
+        <span className="sr-only">选择模型</span>
+        <select
+          className="model-select"
+          value={selectedModel?.id ?? ""}
+          onChange={(event) => onModelChange(event.target.value)}
         >
-          <Zap aria-hidden="true" size={14} />
-          <span>快速</span>
+          {models.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.displayName}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <span className="credential-pill">
+        <Sparkles aria-hidden="true" size={14} />
+        {sourceLabel}
+      </span>
+      {supportsReasoning ? (
+        <span className="credential-pill muted">
+          <Brain aria-hidden="true" size={14} />
+          深度思考
+        </span>
+      ) : null}
+
+      <div className="topbar-actions">
+        <button className="icon-button text-button" type="button" onClick={onOpenKnowledge}>
+          <Database aria-hidden="true" size={16} />
+          知识库
+        </button>
+        <button className="icon-button text-button" type="button" onClick={onOpenTools}>
+          <Wrench aria-hidden="true" size={16} />
+          工具
         </button>
         <button
-          className={props.mode === "thinking" ? "active" : ""}
+          className="icon-button text-button"
           type="button"
-          aria-pressed={props.mode === "thinking"}
-          onClick={() => props.onModeChange("thinking")}
+          onClick={onOpenSession}
+          aria-label="打开会话信息"
         >
-          <Brain aria-hidden="true" size={14} />
-          <span className="mode-label-long">深度思考</span>
-          <span className="mode-label-short">深度</span>
+          <PanelRight aria-hidden="true" size={16} />
+          会话信息
         </button>
       </div>
-
-      <button
-        className="icon-button"
-        type="button"
-        onClick={props.onOpenSettings}
-        aria-label="打开设置"
-      >
-        <PanelRight aria-hidden="true" size={18} />
-      </button>
     </header>
   );
 }

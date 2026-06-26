@@ -1,7 +1,15 @@
+import type { ProviderCapability } from "@/lib/providers/types";
 import type { UsageSnapshot } from "@/lib/usage/repository";
 
 export type ChatMode = "fast" | "thinking";
 export type WorkspacePanelTab = "knowledge" | "tools" | "settings";
+
+export interface AvailableChatModel {
+  id: string;
+  displayName: string;
+  source: "user" | "platform";
+  capabilities: ProviderCapability[];
+}
 
 export interface PendingAttachment {
   localId: string;
@@ -24,7 +32,9 @@ export interface SessionSummary {
 export interface ChatWorkspaceProps {
   userEmail?: string | null;
   isConfigured: boolean;
-  visionEnabled: boolean;
+  availableModels: AvailableChatModel[];
+  defaultModelId?: string;
+  initialSessionId?: string;
   initialSessions: SessionSummary[];
   usage?: UsageSnapshot | null;
 }

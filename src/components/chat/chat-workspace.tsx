@@ -4,85 +4,80 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { KnowledgeDrawer } from "@/components/workspace/knowledge-drawer";
+import { SessionDrawer } from "@/components/workspace/session-drawer";
+import { ToolsDrawer } from "@/components/workspace/tools-drawer";
+import { useWorkspaceState } from "@/components/workspace/workspace-state";
 import { appendImageFiles } from "./attachment-queue";
 import { ChatHeader } from "./chat-header";
-import {
-  buildChatRequestBody,
-  type ChatRequestBody,
-} from "./chat-request-body";
+import { buildChatRequestBody, type ChatRequestBody } from "./chat-request-body";
 import { Composer } from "./composer";
-import { HistorySidebar } from "./history-sidebar";
 import { MessageList } from "./message-list";
-import type {
-  ChatMode,
-  ChatWorkspaceProps,
-  PendingAttachment,
-  WorkspacePanelTab,
-} from "./types";
-import { WorkspacePanel } from "./workspace-panel";
-import { getInitialWorkspacePanelTab } from "./workspace-state";
+import type { AvailableChatModel, ChatMode, ChatWorkspaceProps, PendingAttachment } from "./types";
 
-
-function modelIdFromMode(mode: ChatMode) {
-  return mode === "thinking" ? "deepseek-v4-pro" : "deepseek-v4-flash";
-}
-
-function modelDisplayNameFromId(modelId: string) {
-  return modelId === "deepseek-v4-pro"
-    ? "DeepSeek V4 Pro"
-    : modelId === "deepseek-v4-flash"
-      ? "DeepSeek V4 Flash"
-      : modelId;
-}
 function modeFromModel(model?: string | null): ChatMode {
   return model?.includes("pro") ? "thinking" : "fast";
+}
+
+function getModelDisplayName(models: AvailableChatModel[], modelId: string) {
+  return models.find((model) => model.id === modelId)?.displayName ?? modelId;
+}
+
+function getSelectedModel(models: AvailableChatModel[], modelId: string) {
+  return models.find((model) => model.id === modelId) ?? models[0];
 }
 
 export function ChatWorkspace({
   userEmail,
   isConfigured,
-  visionEnabled,
+  availableModels,
+  defaultModelId,
+  initialSessionId,
   initialSessions,
   usage,
 }: ChatWorkspaceProps) {
-  const initialSession = initialSessions[0];
+  const { state, dispatch } = useWorkspaceState();
   const authenticated = Boolean(userEmail);
+  const selectedInitialSession = initialSessionId
+    ? initialSessions.find((session) => session.id === initialSessionId)
+    : undefined;
+  const fallbackModelId =
+    selectedInitialSession?.providerModelId ??
+    defaultModelId ??
+    availableModels[0]?.id ??
+    "deepseek-v4-flash";
   const [sessionId, setSessionId] = useState(
-    () => initialSession?.id ?? crypto.randomUUID(),
+    () => selectedInitialSession?.id ?? crypto.randomUUID(),
   );
-  const [input, setInput] = useState("");
-  const [mode, setMode] = useState<ChatMode>(() =>
-    modeFromModel(initialSession?.providerModelId),
+  const [selectedModelId, setSelectedModelId] = useState(fallbackModelId);
+  const [input, setInput] = useState(() =>
+    state.chatDraft?.sessionId === sessionId ? state.chatDraft.input : "",
   );
-  const [useKnowledge, setUseKnowledge] = useState(true);
-  const [useWeb, setUseWeb] = useState(false);
+  const [useKnowledge, setUseKnowledge] = useState(() =>
+    state.chatDraft?.sessionId === sessionId ? state.chatDraft.useKnowledge : true,
+  );
+  const [useWeb, setUseWeb] = useState(() =>
+    state.chatDraft?.sessionId === sessionId ? state.chatDraft.useWeb : false,
+  );
   const [sessions, setSessions] = useState(initialSessions);
-  const [rightPanel, setRightPanel] = useState<WorkspacePanelTab>(() =>
-    getInitialWorkspacePanelTab(authenticated),
-  );
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
-  const [pendingAttachments, setPendingAttachments] = useState<
-    PendingAttachment[]
-  >([]);
-  const pendingRef = useRef<PendingAttachment[]>([]);
+  const pendingAttachments = state.pendingAttachments;
+  const pendingRef = useRef<PendingAttachment[]>(pendingAttachments);
   const lastRequestBodyRef = useRef<ChatRequestBody | null>(null);
   const sessionLoadRef = useRef(0);
-  const [uploadState, setUploadState] = useState<
-    "idle" | "uploading" | "done" | "error"
-  >("idle");
+  const initialLoadRef = useRef<string | null>(null);
+  const [uploadState, setUploadState] = useState<"idle" | "uploading" | "done" | "error">("idle");
+
   useEffect(() => {
     pendingRef.current = pendingAttachments;
   }, [pendingAttachments]);
 
-  useEffect(
-    () => () => {
-      for (const attachment of pendingRef.current) {
-        URL.revokeObjectURL(attachment.previewUrl);
-      }
-    },
-    [],
-  );
+  useEffect(() => {
+    dispatch({
+      type: "update-chat-draft",
+      draft: { sessionId, input, useKnowledge, useWeb },
+    });
+  }, [dispatch, input, sessionId, useKnowledge, useWeb]);
+
 
   const transport = useMemo(
     () =>
@@ -102,79 +97,74 @@ export function ChatWorkspace({
     [],
   );
 
-  const {
-    messages,
-    sendMessage,
-    setMessages,
-    status,
-    stop,
-    error,
-    regenerate,
-  } =
+  const { messages, sendMessage, setMessages, status, stop, error, regenerate } =
     useChat({
       id: sessionId,
       transport,
     });
 
   const busy = status === "streaming" || status === "submitted";
+  const selectedModel = getSelectedModel(availableModels, selectedModelId);
+  const mode = modeFromModel(selectedModelId);
+  const visionEnabled = Boolean(selectedModel?.capabilities.includes("vision"));
+
+  function setPendingAttachments(attachments: PendingAttachment[]) {
+    dispatch({ type: "set-pending-attachments", attachments });
+  }
 
   function clearAttachments() {
-    setPendingAttachments((current) => {
-      for (const attachment of current) {
+    for (const attachment of pendingRef.current) {
+      URL.revokeObjectURL(attachment.previewUrl);
+    }
+    setPendingAttachments([]);
+  }
+
+
+  useEffect(() => {
+    if (!initialSessionId || initialLoadRef.current === initialSessionId) return;
+
+    const sessionToLoad = initialSessionId;
+    initialLoadRef.current = sessionToLoad;
+    const loadId = ++sessionLoadRef.current;
+
+    async function loadInitialSession() {
+      const response = await fetch(`/api/chat/sessions/${sessionToLoad}`);
+
+      if (!response.ok || loadId !== sessionLoadRef.current) return;
+
+      const data = (await response.json()) as { messages: UIMessage[] };
+      const session = sessions.find((item) => item.id === initialSessionId);
+
+      for (const attachment of pendingRef.current) {
         URL.revokeObjectURL(attachment.previewUrl);
       }
-      return [];
-    });
-  }
 
-  function startNewChat() {
-    clearAttachments();
-    sessionLoadRef.current += 1;
-    lastRequestBodyRef.current = null;
-    const nextId = crypto.randomUUID();
-    setSessionId(nextId);
-    setMode("fast");
-    setMessages([]);
-    setInput("");
-    setMobileNavOpen(false);
-  }
+      dispatch({ type: "set-pending-attachments", attachments: [] });
+      lastRequestBodyRef.current = null;
+      setSessionId(sessionToLoad);
+      setSelectedModelId(session?.providerModelId ?? defaultModelId ?? availableModels[0]?.id ?? "deepseek-v4-flash");
+      setMessages(data.messages);
+      dispatch({ type: "select-session", sessionId: sessionToLoad });
+    }
 
-  async function loadSession(id: string) {
-    const loadId = ++sessionLoadRef.current;
-    const response = await fetch(`/api/chat/sessions/${id}`);
-
-    if (!response.ok || loadId !== sessionLoadRef.current) return;
-
-    const data = (await response.json()) as { messages: UIMessage[] };
-    clearAttachments();
-    lastRequestBodyRef.current = null;
-    setSessionId(id);
-    setMode(
-      modeFromModel(sessions.find((session) => session.id === id)?.providerModelId),
-    );
-    setMobileNavOpen(false);
-    setMessages(data.messages);
-  }
-
+    void loadInitialSession();
+  }, [availableModels, defaultModelId, dispatch, initialSessionId, sessions, setMessages]);
   function addFiles(files: File[]) {
-    setPendingAttachments((current) => {
-      const currentFiles = current.map((attachment) => attachment.file);
-      const nextFiles = appendImageFiles(currentFiles, files, 4);
-      const additions = nextFiles.slice(currentFiles.length).map((file) => ({
-        localId: crypto.randomUUID(),
-        file,
-        previewUrl: URL.createObjectURL(file),
-        status: "queued" as const,
-      }));
+    const current = pendingRef.current;
+    const currentFiles = current.map((attachment) => attachment.file);
+    const nextFiles = appendImageFiles(currentFiles, files, 4);
+    const additions = nextFiles.slice(currentFiles.length).map((file) => ({
+      localId: crypto.randomUUID(),
+      file,
+      previewUrl: URL.createObjectURL(file),
+      status: "queued" as const,
+    }));
 
-      return [...current, ...additions];
-    });
+    setPendingAttachments([...current, ...additions]);
   }
 
   async function removeAttachment(localId: string) {
-    const attachment = pendingRef.current.find(
-      (item) => item.localId === localId,
-    );
+    const attachment = pendingRef.current.find((item) => item.localId === localId);
 
     if (!attachment) return;
 
@@ -185,20 +175,13 @@ export function ChatWorkspace({
     }
 
     URL.revokeObjectURL(attachment.previewUrl);
-    setPendingAttachments((current) =>
-      current.filter((item) => item.localId !== localId),
-    );
+    setPendingAttachments(pendingRef.current.filter((item) => item.localId !== localId));
   }
 
-  function updateAttachment(
-    localId: string,
-    patch: Partial<PendingAttachment>,
-  ) {
-    setPendingAttachments((current) =>
-      current.map((attachment) =>
-        attachment.localId === localId
-          ? { ...attachment, ...patch }
-          : attachment,
+  function updateAttachment(localId: string, patch: Partial<PendingAttachment>) {
+    setPendingAttachments(
+      pendingRef.current.map((attachment) =>
+        attachment.localId === localId ? { ...attachment, ...patch } : attachment,
       ),
     );
   }
@@ -212,10 +195,7 @@ export function ChatWorkspace({
         continue;
       }
 
-      updateAttachment(attachment.localId, {
-        status: "uploading",
-        error: undefined,
-      });
+      updateAttachment(attachment.localId, { status: "uploading", error: undefined });
       const formData = new FormData();
       formData.append("sessionId", sessionId);
       formData.append("image", attachment.file);
@@ -230,10 +210,7 @@ export function ChatWorkspace({
 
       if (!response.ok || !result.attachmentId) {
         const message = result.error ?? "图片分析失败";
-        updateAttachment(attachment.localId, {
-          status: "failed",
-          error: message,
-        });
+        updateAttachment(attachment.localId, { status: "failed", error: message });
         throw new Error(message);
       }
 
@@ -253,15 +230,14 @@ export function ChatWorkspace({
 
     try {
       const attachmentIds = await uploadQueuedAttachments();
-      setInput("");
 
       if (!sessions.some((session) => session.id === sessionId)) {
         setSessions((current) => [
           {
             id: sessionId,
             title: text.length > 22 ? `${text.slice(0, 22)}...` : text,
-            providerModelId: modelIdFromMode(mode),
-            modelDisplayName: modelDisplayNameFromId(modelIdFromMode(mode)),
+            providerModelId: selectedModelId,
+            modelDisplayName: getModelDisplayName(availableModels, selectedModelId),
             pinned: false,
             updatedAt: new Date().toISOString(),
           },
@@ -278,12 +254,9 @@ export function ChatWorkspace({
       });
       lastRequestBodyRef.current = requestBody;
 
-      await sendMessage(
-        { text },
-        {
-          body: requestBody,
-        },
-      );
+      await sendMessage({ text }, { body: requestBody });
+      setInput("");
+      dispatch({ type: "clear-chat-draft", sessionId });
       clearAttachments();
     } catch {
       // Per-attachment errors remain visible in the composer for retry/removal.
@@ -308,88 +281,75 @@ export function ChatWorkspace({
   }
 
   return (
-    <main className="workspace">
-      {mobileNavOpen || mobilePanelOpen ? (
-        <button
-          className="drawer-backdrop"
-          type="button"
-          aria-label="关闭打开的面板"
-          onClick={() => {
-            setMobileNavOpen(false);
-            setMobilePanelOpen(false);
-          }}
-        />
-      ) : null}
-      <HistorySidebar
-        sessions={sessions}
-        activeSessionId={sessionId}
-        mobileOpen={mobileNavOpen}
-        authenticated={authenticated}
-        onNewChat={startNewChat}
-        onSelectSession={(id) => void loadSession(id)}
+    <section className="chat-workspace">
+      <ChatHeader
+        selectedModelId={selectedModelId}
+        models={availableModels}
+        onModelChange={setSelectedModelId}
+        onOpenKnowledge={() => dispatch({ type: "open-drawer", drawer: "knowledge" })}
+        onOpenTools={() => dispatch({ type: "open-drawer", drawer: "tools" })}
+        onOpenSession={() => dispatch({ type: "open-drawer", drawer: "session" })}
+        onOpenNavigation={() => dispatch({ type: "toggle-sidebar" })}
       />
-
-      <section className="chat-panel">
-        <ChatHeader
-          mode={mode}
-          onModeChange={setMode}
-          onOpenHistory={() => setMobileNavOpen((open) => !open)}
-          onOpenSettings={() => {
-            setRightPanel("settings");
-            setMobilePanelOpen(true);
-          }}
-        />
-        <MessageList
-          messages={messages}
-          busy={busy}
-          authenticated={authenticated}
-          error={error}
-          onRetry={() =>
-            void regenerate({
-              body:
-                lastRequestBodyRef.current ??
-                buildChatRequestBody({
-                  sessionId,
-                  mode,
-                  attachmentIds: [],
-                  useKnowledge,
-                  useWeb,
-                }),
-            })
-          }
-        />
-        <Composer
-          input={input}
-          onInputChange={setInput}
-          pendingAttachments={pendingAttachments}
-          onAddFiles={addFiles}
-          onRemoveAttachment={(id) => void removeAttachment(id)}
-          onSend={submitMessage}
-          onStop={stop}
-          authenticated={authenticated}
-          configured={isConfigured}
-          visionEnabled={visionEnabled}
-          useKnowledge={useKnowledge}
-          useWeb={useWeb}
-          onToggleKnowledge={() => setUseKnowledge((value) => !value)}
-          onToggleWeb={() => setUseWeb((value) => !value)}
-          busy={busy}
-        />
-      </section>
-
-      <WorkspacePanel
-        activeTab={rightPanel}
-        onTabChange={setRightPanel}
-        mobileOpen={mobilePanelOpen}
-        onClose={() => setMobilePanelOpen(false)}
+      <MessageList
+        messages={messages}
+        busy={busy}
         authenticated={authenticated}
-        userEmail={userEmail}
+        error={error}
+        onRetry={() =>
+          void regenerate({
+            body:
+              lastRequestBodyRef.current ??
+              buildChatRequestBody({
+                sessionId,
+                mode,
+                attachmentIds: [],
+                useKnowledge,
+                useWeb,
+              }),
+          })
+        }
+      />
+      <Composer
+        input={input}
+        onInputChange={setInput}
+        pendingAttachments={pendingAttachments}
+        onAddFiles={addFiles}
+        onRemoveAttachment={(id) => void removeAttachment(id)}
+        onSend={submitMessage}
+        onStop={stop}
+        authenticated={authenticated}
         configured={isConfigured}
         visionEnabled={visionEnabled}
-        usage={usage}
+        useKnowledge={useKnowledge}
+        useWeb={useWeb}
+        onToggleKnowledge={() => setUseKnowledge((value) => !value)}
+        onToggleWeb={() => setUseWeb((value) => !value)}
+        busy={busy}
+      />
+      <KnowledgeDrawer
+        open={state.drawer === "knowledge"}
+        authenticated={authenticated}
         uploadState={uploadState}
+        usage={usage}
+        onClose={() => dispatch({ type: "close-drawer" })}
         onUploadKnowledge={uploadKnowledge}
       />
-    </main>
+      <ToolsDrawer
+        open={state.drawer === "tools"}
+        visionEnabled={visionEnabled}
+        webEnabled={useWeb}
+        knowledgeEnabled={useKnowledge}
+        onClose={() => dispatch({ type: "close-drawer" })}
+      />
+      <SessionDrawer
+        open={state.drawer === "session"}
+        modelName={selectedModel?.displayName ?? selectedModelId}
+        credentialSource={selectedModel?.source ?? "platform"}
+        usage={usage}
+        fallbackActive={false}
+        onClose={() => dispatch({ type: "close-drawer" })}
+      />
+    </section>
   );
 }

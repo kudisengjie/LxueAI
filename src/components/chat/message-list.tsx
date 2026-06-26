@@ -132,9 +132,7 @@ export function MessageList(props: {
                       <ToolCall key={key}>
                         <Wrench aria-hidden="true" size={14} />
                         <span>{part.type.replace("tool-", "")}</span>
-                        {"state" in part ? (
-                          <small>{getToolStateLabel(part.state)}</small>
-                        ) : null}
+                        {"state" in part ? <small>{getToolStateLabel(part.state)}</small> : null}
                       </ToolCall>
                     );
                   }
@@ -148,11 +146,7 @@ export function MessageList(props: {
                       <li key={source.id}>
                         <span>[{index + 1}]</span>
                         {source.url ? (
-                          <a
-                            href={source.url}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                          >
+                          <a href={source.url} target="_blank" rel="noreferrer noopener">
                             {source.title}
                           </a>
                         ) : (
@@ -178,11 +172,7 @@ export function MessageList(props: {
         <div className="conversation-error" role="alert">
           <p className="form-error">{props.error.message}</p>
           {props.onRetry ? (
-            <button
-              className="retry-button"
-              type="button"
-              onClick={props.onRetry}
-            >
+            <button className="retry-button" type="button" onClick={props.onRetry}>
               <RefreshCw aria-hidden="true" size={14} />
               重试
             </button>
