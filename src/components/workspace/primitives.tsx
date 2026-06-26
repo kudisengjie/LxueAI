@@ -30,7 +30,7 @@ type StatusTone = "neutral" | "info" | "success" | "warning" | "error";
 
 type StatusBadgeProps = {
   tone: StatusTone;
-  children?: ReactNode;
+  children: ReactNode;
 };
 
 export function StatusBadge({ tone, children }: StatusBadgeProps) {

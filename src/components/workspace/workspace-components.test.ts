@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -30,8 +30,12 @@ describe("workspace components", () => {
   });
 
   it("renders StatusBadge status text, not color alone", () => {
+    const successStatusProps: ComponentProps<typeof StatusBadge> = {
+      tone: "success",
+      children: "连接正常",
+    };
     const markup = renderToStaticMarkup(
-      createElement(StatusBadge, { tone: "success" }, "连接正常"),
+      createElement(StatusBadge, successStatusProps),
     );
 
     expect(markup).toContain("连接正常");
@@ -73,6 +77,14 @@ describe("workspace components", () => {
     expect(markup).toContain("集中管理多模型服务商配置。");
     expect(markup).toContain("page-actions");
     expect(markup).toContain("新增服务商");
+  });
+  it("requires visible text for status badges", () => {
+    // @ts-expect-error StatusBadge requires visible status text.
+    const propsWithoutVisibleText: ComponentProps<typeof StatusBadge> = {
+      tone: "success",
+    };
+
+    expect(propsWithoutVisibleText.tone).toBe("success");
   });
 });
 
