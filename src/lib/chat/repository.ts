@@ -125,7 +125,7 @@ function mapSessionSummary(session: {
   return {
     id: session.id,
     title: session.title,
-    providerModelId: session.provider_model_id ?? session.model,
+    providerModelId: session.provider_model_id,
     modelDisplayName: formatSessionModelDisplayName(session.model),
     pinned: session.pinned,
     updatedAt: session.updated_at,
