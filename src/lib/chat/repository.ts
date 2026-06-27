@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UIMessage } from "ai";
@@ -18,12 +18,12 @@ export function getMessageText(message: UIMessage) {
 export function getSessionTitle(message: UIMessage) {
   const text = getMessageText(message);
   if (!text) {
-    return "新的对话";
+    return "鏂扮殑瀵硅瘽";
   }
   return text.length > 26 ? `${text.slice(0, 26)}...` : text;
 }
 
-export async function ensureChatSession(client: Client, userId: string, options: { sessionId?: string | null; firstMessage?: UIMessage; model: string }) {
+export async function ensureChatSession(client: Client, userId: string, options: { sessionId?: string | null; firstMessage?: UIMessage; model: string; providerModelId?: string | null }) {
   if (options.sessionId) {
     const { data } = await client.from("chat_sessions").select("id").eq("id", options.sessionId).eq("user_id", userId).maybeSingle();
     if (data?.id) {
@@ -36,8 +36,9 @@ export async function ensureChatSession(client: Client, userId: string, options:
     .insert({
       id: options.sessionId ?? undefined,
       user_id: userId,
-      title: options.firstMessage ? getSessionTitle(options.firstMessage) : "新的对话",
+      title: options.firstMessage ? getSessionTitle(options.firstMessage) : "鏂扮殑瀵硅瘽",
       model: options.model,
+      provider_model_id: options.providerModelId ?? null,
     })
     .select("id")
     .single();
@@ -110,7 +111,7 @@ export function formatSessionModelDisplayName(model: string | null | undefined) 
     case "deepseek-v4-pro":
       return "DeepSeek V4 Pro";
     default:
-      return model?.trim() || "默认模型";
+      return model?.trim() || "榛樿妯″瀷";
   }
 }
 
@@ -147,3 +148,4 @@ export async function listRecentSessions(client: Client, userId: string) {
 
   return data.map(mapSessionSummary);
 }
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -105,9 +105,31 @@ export function ChatWorkspace({
 
   const busy = status === "streaming" || status === "submitted";
   const selectedModel = getSelectedModel(availableModels, selectedModelId);
-  const mode = modeFromModel(selectedModelId);
+  const mode = modeFromModel(selectedModel?.displayName ?? selectedModelId);
   const visionEnabled = Boolean(selectedModel?.capabilities.includes("vision"));
 
+  async function changeModel(modelId: string) {
+    setSelectedModelId(modelId);
+    setSessions((current) =>
+      current.map((session) =>
+        session.id === sessionId
+          ? {
+              ...session,
+              providerModelId: modelId,
+              modelDisplayName: getModelDisplayName(availableModels, modelId),
+            }
+          : session,
+      ),
+    );
+
+    if (sessions.some((session) => session.id === sessionId)) {
+      await fetch(`/api/chat/sessions/${sessionId}/model`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ providerModelId: modelId }),
+      }).catch(() => undefined);
+    }
+  }
   function setPendingAttachments(attachments: PendingAttachment[]) {
     dispatch({ type: "set-pending-attachments", attachments });
   }
@@ -209,7 +231,7 @@ export function ChatWorkspace({
       };
 
       if (!response.ok || !result.attachmentId) {
-        const message = result.error ?? "图片分析失败";
+        const message = result.error ?? "鍥剧墖鍒嗘瀽澶辫触";
         updateAttachment(attachment.localId, { status: "failed", error: message });
         throw new Error(message);
       }
@@ -247,6 +269,7 @@ export function ChatWorkspace({
 
       const requestBody = buildChatRequestBody({
         sessionId,
+        providerModelId: selectedModelId,
         mode,
         attachmentIds,
         useKnowledge,
@@ -285,7 +308,7 @@ export function ChatWorkspace({
       <ChatHeader
         selectedModelId={selectedModelId}
         models={availableModels}
-        onModelChange={setSelectedModelId}
+        onModelChange={(modelId) => void changeModel(modelId)}
         onOpenKnowledge={() => dispatch({ type: "open-drawer", drawer: "knowledge" })}
         onOpenTools={() => dispatch({ type: "open-drawer", drawer: "tools" })}
         onOpenSession={() => dispatch({ type: "open-drawer", drawer: "session" })}
@@ -302,6 +325,7 @@ export function ChatWorkspace({
               lastRequestBodyRef.current ??
               buildChatRequestBody({
                 sessionId,
+                providerModelId: selectedModelId,
                 mode,
                 attachmentIds: [],
                 useKnowledge,
@@ -353,3 +377,6 @@ export function ChatWorkspace({
     </section>
   );
 }
+
+
+

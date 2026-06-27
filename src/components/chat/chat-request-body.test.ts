@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 
 import { buildChatRequestBody } from "./chat-request-body";
 
@@ -7,6 +7,7 @@ describe("buildChatRequestBody", () => {
     expect(
       buildChatRequestBody({
         sessionId: "session-1",
+        providerModelId: "provider-model-1",
         mode: "thinking",
         attachmentIds: ["attachment-1"],
         useKnowledge: false,
@@ -14,6 +15,7 @@ describe("buildChatRequestBody", () => {
       }),
     ).toEqual({
       sessionId: "session-1",
+      providerModelId: "provider-model-1",
       mode: "thinking",
       attachmentIds: ["attachment-1"],
       useKnowledge: false,

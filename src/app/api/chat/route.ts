@@ -1,4 +1,4 @@
-import {
+﻿import {
   convertToModelMessages,
   safeValidateUIMessages,
   stepCountIs,
@@ -7,12 +7,12 @@ import {
 } from "ai";
 
 import { classifyDeepSeekError } from "@/lib/ai/deepseek-errors";
-import { getDeepSeekLanguageModel } from "@/lib/ai/deepseek-provider";
 import { loadReadyAttachments } from "@/lib/attachments/repository";
 import { buildChatGenerationConfig } from "@/lib/chat/orchestrator";
 import { chatRequestSchema } from "@/lib/chat/request";
 import { ensureChatSession, saveChatMessage } from "@/lib/chat/repository";
 import { getSupabaseServerEnv } from "@/lib/env";
+import { resolveChatLanguageModel } from "@/lib/model-settings/chat-resolution";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createLxueTools } from "@/lib/tools";
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     messages: unvalidatedMessages,
     sessionId: requestedSessionId,
     mode,
+    providerModelId,
     attachmentIds,
     useKnowledge,
     useWeb,
@@ -101,10 +102,19 @@ export async function POST(request: Request) {
     return jsonError("Chat session does not belong to this user.", 403);
   }
 
+  const resolvedModel = await resolveChatLanguageModel({
+    client: admin,
+    userId,
+    providerModelId,
+    mode,
+    providerRequestBody: initialGeneration.providerRequestBody,
+  });
+
   const sessionId = await ensureChatSession(admin, userId, {
     sessionId: requestedSessionId,
     firstMessage: newestMessage,
-    model: initialGeneration.model,
+    model: resolvedModel.modelId,
+    providerModelId: resolvedModel.providerModelId,
   });
   const uniqueAttachmentIds = [...new Set(attachmentIds)];
   const attachmentEvidence = await loadReadyAttachments(
@@ -144,10 +154,7 @@ export async function POST(request: Request) {
   });
   const startedAt = Date.now();
   const result = streamText({
-    model: getDeepSeekLanguageModel(
-      generation.model,
-      generation.providerRequestBody,
-    ),
+    model: resolvedModel.languageModel,
     system: generation.system,
     messages: modelMessages,
     tools,
@@ -165,7 +172,9 @@ export async function POST(request: Request) {
         recordUsageEvent(admin, userId, MESSAGE_EVENT_TYPE, 1, {
           sessionId,
           mode,
-          model: generation.model,
+          model: resolvedModel.modelId,
+          providerModelId: resolvedModel.providerModelId,
+          credentialSource: resolvedModel.credentialSource,
         }),
         recordUsageEvent(
           admin,
@@ -175,7 +184,9 @@ export async function POST(request: Request) {
           {
             sessionId,
             mode,
-            model: generation.model,
+            model: resolvedModel.modelId,
+            providerModelId: resolvedModel.providerModelId,
+            credentialSource: resolvedModel.credentialSource,
             status: text.trim() ? "success" : "empty_response",
             durationMs: Date.now() - startedAt,
             inputTokens: totalUsage.inputTokens ?? null,
@@ -202,7 +213,9 @@ export async function POST(request: Request) {
         {
           sessionId,
           mode,
-          model: generation.model,
+          model: resolvedModel.modelId,
+          providerModelId: resolvedModel.providerModelId,
+          credentialSource: resolvedModel.credentialSource,
           status: "failed",
           errorCode: classifyDeepSeekError(streamError),
           durationMs: Date.now() - startedAt,
@@ -219,7 +232,9 @@ export async function POST(request: Request) {
       part.type === "finish"
         ? {
             mode,
-            model: generation.model,
+            model: resolvedModel.modelId,
+            providerModelId: resolvedModel.providerModelId,
+            credentialSource: resolvedModel.credentialSource,
             totalUsage: part.totalUsage,
           }
         : undefined,
@@ -235,9 +250,9 @@ export async function POST(request: Request) {
 function getChatErrorMessage(error: unknown) {
   switch (classifyDeepSeekError(error)) {
     case "auth_error":
-      return "零雪AI 的模型凭证无效，请联系管理员检查配置。";
+      return "零雪AI 的模型凭证无效，请检查模型/API 设置。";
     case "quota_error":
-      return "零雪AI 的模型额度不足，请稍后再试。";
+      return "模型额度不足，请稍后再试或更换 API Key。";
     case "rate_limited":
       return "请求过于频繁，请稍后重试。";
     case "provider_timeout":
@@ -258,3 +273,5 @@ function jsonError(
 ) {
   return Response.json({ error: message, ...extra }, { status });
 }
+
+

@@ -1,7 +1,10 @@
+﻿import { LoginWorkspaceState } from "@/components/auth/login-workspace-state";
 import { ChatShell } from "@/components/chat/chat-shell";
 import type { AvailableChatModel } from "@/components/chat/types";
-import { isSupabaseConfigured } from "@/lib/env";
 import { listRecentSessions } from "@/lib/chat/repository";
+import { isSupabaseConfigured } from "@/lib/env";
+import { listAvailableChatModels } from "@/lib/model-settings/service";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getUsageSnapshot } from "@/lib/usage/repository";
 import { isVisionConfigured } from "@/lib/vision/client";
@@ -11,8 +14,6 @@ interface HomeProps {
     session?: string | string[];
   }>;
 }
-
-const DEFAULT_MODEL_ID = "deepseek-v4-flash";
 
 function buildDefaultChatModels(visionEnabled: boolean): AvailableChatModel[] {
   const sharedCapabilities: AvailableChatModel["capabilities"] = visionEnabled
@@ -45,31 +46,39 @@ export default async function Home({ searchParams }: HomeProps) {
   let userEmail: string | null = null;
   let initialSessions: Awaited<ReturnType<typeof listRecentSessions>> = [];
   let usage: Awaited<ReturnType<typeof getUsageSnapshot>> | null = null;
+  let availableModels = buildDefaultChatModels(visionEnabled);
 
   if (configured) {
     try {
       const supabase = await createSupabaseServerClient();
       const { data } = await supabase.auth.getUser();
       if (data.user) {
+        const admin = createSupabaseAdminClient();
         userEmail = data.user.email ?? null;
         initialSessions = await listRecentSessions(supabase, data.user.id);
-        usage = await getUsageSnapshot(supabase, data.user.id);
+        usage = await getUsageSnapshot(admin, data.user.id);
+        availableModels = await listAvailableChatModels(admin, data.user.id);
       }
     } catch {
       userEmail = null;
     }
   }
 
-  const initialSessionId = requestedSession && initialSessions.some((session) => session.id === requestedSession)
-    ? requestedSession
-    : undefined;
+  const initialSessionId =
+    requestedSession && initialSessions.some((session) => session.id === requestedSession)
+      ? requestedSession
+      : undefined;
+
+  if (!userEmail) {
+    return <LoginWorkspaceState configured={configured} />;
+  }
 
   return (
     <ChatShell
       userEmail={userEmail}
       isConfigured={configured}
-      availableModels={buildDefaultChatModels(visionEnabled)}
-      defaultModelId={DEFAULT_MODEL_ID}
+      availableModels={availableModels}
+      defaultModelId={availableModels[0]?.id}
       initialSessionId={initialSessionId}
       initialSessions={initialSessions}
       usage={usage}
