@@ -1,13 +1,19 @@
-"use client";
+﻿"use client";
 
 import {
   Bot,
+  CalendarClock,
+  CircleUserRound,
+  Folder,
   Image,
   Library,
   LogOut,
-  Plus,
+  MessageSquare,
+  Plug,
+  Search,
   Settings2,
   Shield,
+  SquarePen,
   UserRound,
   Video,
   type LucideIcon,
@@ -47,16 +53,19 @@ const ICONS_BY_PAGE: Record<WorkspacePageId, LucideIcon> = {
   account: UserRound,
 };
 
-const BRAND_NAME = "\u96f6\u96eaAI";
-const SIDEBAR_LABEL = "\u5de5\u4f5c\u53f0\u5bfc\u822a";
-const NEW_CHAT_LABEL = "\u65b0\u5efa\u5bf9\u8bdd";
-const PRIMARY_NAV_LABEL = "\u4e3b\u8981\u5bfc\u822a";
-const RECENT_SESSIONS_LABEL = "\u6700\u8fd1\u4f1a\u8bdd";
-const EMPTY_SESSIONS_LABEL = "\u6682\u65e0\u5386\u53f2\u4f1a\u8bdd";
-const SETTINGS_NAV_LABEL = "\u8bbe\u7f6e\u5bfc\u822a";
-const GUEST_LABEL = "\u8bbf\u5ba2\u6a21\u5f0f";
-const SIGNED_IN_LABEL = "\u5df2\u767b\u5f55";
-const SIGN_OUT_LABEL = "\u9000\u51fa\u767b\u5f55";
+const SIDEBAR_LABEL = "工作台导航";
+const NEW_CHAT_LABEL = "新对话";
+const SEARCH_LABEL = "搜索";
+const SCHEDULED_LABEL = "已安排";
+const PLUGINS_LABEL = "插件";
+const PINNED_LABEL = "置顶";
+const PROJECT_LABEL = "项目";
+const DIALOGUE_LABEL = "对话";
+const EMPTY_PINNED_LABEL = "暂无置顶";
+const EMPTY_SESSIONS_LABEL = "暂无历史会话";
+const GUEST_LABEL = "本地访客";
+const SIGNED_IN_LABEL = "登录账号";
+const SIGN_OUT_LABEL = "退出登录";
 
 export function WorkspaceSidebar({
   navigation,
@@ -66,65 +75,90 @@ export function WorkspaceSidebar({
   mobileOpen = false,
   onNavigate,
 }: WorkspaceSidebarProps) {
-  const primaryNavigation = navigation.filter(
-    (item) => item.group === "primary",
-  );
   const secondaryNavigation = navigation.filter(
     (item) => item.group === "secondary",
   );
+  const pinnedSessions = sessions.filter((session) => session.pinned);
+  const accountLabel = authenticated ? (userEmail ?? "已登录") : GUEST_LABEL;
+  const avatarLabel = accountLabel.trim().slice(0, 1).toUpperCase() || "L";
 
   return (
     <aside
       className={cn("workspace-sidebar", mobileOpen && "is-open")}
       aria-label={SIDEBAR_LABEL}
     >
-      <Link className="workspace-sidebar-brand" href="/" onClick={onNavigate}>
-        <ImageAsset
-          src="/lxueai-logo.png"
-          alt={BRAND_NAME}
-          width={42}
-          height={42}
-          priority
-        />
-        <div>
-          <strong>{BRAND_NAME}</strong>
-          <span>LxueAI Workspace</span>
-        </div>
-      </Link>
-
-      <Link className="workspace-new-chat" href="/" onClick={onNavigate}>
-        <Plus aria-hidden="true" size={17} />
-        {NEW_CHAT_LABEL}
-      </Link>
-
-      <nav className="workspace-nav" aria-label={PRIMARY_NAV_LABEL}>
-        {primaryNavigation.map((item) => (
-          <WorkspaceNavigationLink
-            key={item.id}
-            item={item}
-            onNavigate={onNavigate}
-          />
-        ))}
+      <nav className="workspace-quick-actions" aria-label="快捷操作">
+        <Link className="workspace-nav-link workspace-action-link" href="/" onClick={onNavigate}>
+          <SquarePen aria-hidden="true" size={18} />
+          <span>{NEW_CHAT_LABEL}</span>
+        </Link>
+        <Link className="workspace-nav-link workspace-action-link" href="/?search=1" onClick={onNavigate}>
+          <Search aria-hidden="true" size={18} />
+          <span>{SEARCH_LABEL}</span>
+        </Link>
       </nav>
 
+      <nav className="workspace-utility-actions" aria-label="扩展功能">
+        <button className="workspace-nav-link workspace-static-action" type="button">
+          <CalendarClock aria-hidden="true" size={18} />
+          <span>{SCHEDULED_LABEL}</span>
+        </button>
+        <button className="workspace-nav-link workspace-static-action" type="button">
+          <Plug aria-hidden="true" size={18} />
+          <span>{PLUGINS_LABEL}</span>
+        </button>
+      </nav>
+
+      <section className="workspace-sidebar-section" aria-labelledby="workspace-pinned-title">
+        <div className="workspace-section-title" id="workspace-pinned-title">
+          {PINNED_LABEL}
+        </div>
+        <div className="workspace-session-list compact">
+          {pinnedSessions.map((session) => (
+            <SessionLink key={session.id} session={session} onNavigate={onNavigate} />
+          ))}
+          {pinnedSessions.length === 0 ? (
+            <p className="workspace-empty-copy">{EMPTY_PINNED_LABEL}</p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="workspace-sidebar-section" aria-labelledby="workspace-project-title">
+        <div className="workspace-section-title" id="workspace-project-title">
+          {PROJECT_LABEL}
+        </div>
+        <Link className="workspace-project-link" href="/" onClick={onNavigate}>
+          <Folder aria-hidden="true" size={17} />
+          <ImageAsset
+            src="/lxueai-logo.png"
+            alt="LxueAI"
+            width={22}
+            height={22}
+            priority
+          />
+          <span>LxueAI</span>
+        </Link>
+        <nav className="workspace-nav workspace-nav-secondary" aria-label="项目设置">
+          {secondaryNavigation.map((item) => (
+            <WorkspaceNavigationLink
+              key={item.id}
+              item={item}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </nav>
+      </section>
+
       <section
-        className="workspace-session-section"
+        className="workspace-sidebar-section workspace-session-section"
         aria-labelledby="workspace-session-title"
       >
         <div className="workspace-section-title" id="workspace-session-title">
-          {RECENT_SESSIONS_LABEL}
+          {DIALOGUE_LABEL}
         </div>
         <div className="workspace-session-list">
           {sessions.map((session) => (
-            <Link
-              className="workspace-session-item"
-              href={`/?session=${encodeURIComponent(session.id)}` as Route}
-              key={session.id}
-              onClick={onNavigate}
-            >
-              <span>{session.title}</span>
-              <small>{session.modelDisplayName}</small>
-            </Link>
+            <SessionLink key={session.id} session={session} onNavigate={onNavigate} />
           ))}
           {sessions.length === 0 ? (
             <p className="workspace-empty-copy">{EMPTY_SESSIONS_LABEL}</p>
@@ -132,28 +166,45 @@ export function WorkspaceSidebar({
         </div>
       </section>
 
-      <nav className="workspace-nav workspace-nav-secondary" aria-label={SETTINGS_NAV_LABEL}>
-        {secondaryNavigation.map((item) => (
-          <WorkspaceNavigationLink
-            key={item.id}
-            item={item}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </nav>
-
       <div className="workspace-account-block">
-        <span>{authenticated ? (userEmail ?? SIGNED_IN_LABEL) : GUEST_LABEL}</span>
-        {authenticated ? (
+        <div className="workspace-account-avatar" aria-hidden="true">
+          {avatarLabel}
+        </div>
+        <div className="workspace-account-text">
+          <strong>{accountLabel}</strong>
+          <span>{authenticated ? SIGNED_IN_LABEL : GUEST_LABEL}</span>
+        </div>
+        {authenticated && userEmail !== "本地测试模式" ? (
           <form action={signOut}>
-            <button className="workspace-logout-button" type="submit">
+            <button className="workspace-logout-button" type="submit" aria-label={SIGN_OUT_LABEL}>
               <LogOut aria-hidden="true" size={15} />
-              {SIGN_OUT_LABEL}
             </button>
           </form>
-        ) : null}
+        ) : (
+          <CircleUserRound aria-hidden="true" size={18} />
+        )}
       </div>
     </aside>
+  );
+}
+
+function SessionLink({
+  session,
+  onNavigate,
+}: {
+  session: SessionSummary;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      className="workspace-session-item"
+      href={`/?session=${encodeURIComponent(session.id)}` as Route}
+      onClick={onNavigate}
+    >
+      <MessageSquare aria-hidden="true" size={15} />
+      <span>{session.title}</span>
+      <small>{session.modelDisplayName}</small>
+    </Link>
   );
 }
 

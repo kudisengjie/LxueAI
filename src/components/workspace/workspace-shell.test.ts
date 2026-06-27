@@ -1,4 +1,4 @@
-import { Bot, Settings2, Shield } from "lucide-react";
+﻿import { Bot, Settings2, Shield } from "lucide-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -10,27 +10,27 @@ vi.mock("@/app/auth/actions", () => ({
 import { WorkspaceHeader } from "./workspace-header";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
-it("renders branding, new chat, sessions, models and authorized admin link", () => {
+it("renders a Codex-like sidebar with quick actions, sections, project and account", () => {
   const markup = renderToStaticMarkup(
     createElement(WorkspaceSidebar, {
       navigation: [
         {
           id: "chat",
-          label: "\u5bf9\u8bdd",
+          label: "对话",
           href: "/",
           icon: Bot,
           group: "primary",
         },
         {
           id: "models",
-          label: "\u6a21\u578b\u4e0e API",
+          label: "模型与 API",
           href: "/settings/models",
           icon: Settings2,
           group: "secondary",
         },
         {
           id: "admin",
-          label: "\u7ba1\u7406\u540e\u53f0",
+          label: "管理后台",
           href: "/admin",
           icon: Shield,
           group: "secondary",
@@ -39,7 +39,7 @@ it("renders branding, new chat, sessions, models and authorized admin link", () 
       sessions: [
         {
           id: "s1",
-          title: "\u6d4b\u8bd5\u4f1a\u8bdd",
+          title: "测试会话",
           providerModelId: "deepseek-v4-flash",
           modelDisplayName: "DeepSeek V4 Flash",
           pinned: false,
@@ -47,28 +47,34 @@ it("renders branding, new chat, sessions, models and authorized admin link", () 
         },
       ],
       authenticated: true,
-      userEmail: "owner@example.com",
+      userEmail: "+86 138****8000",
     }),
   );
 
-  expect(markup).toContain("\u96f6\u96eaAI");
-  expect(markup).toContain("\u65b0\u5efa\u5bf9\u8bdd");
+  expect(markup).toContain("新对话");
+  expect(markup).toContain("搜索");
+  expect(markup).toContain("已安排");
+  expect(markup).toContain("插件");
+  expect(markup).toContain("置顶");
+  expect(markup).toContain("项目");
+  expect(markup).toContain("对话");
+  expect(markup).toContain("LxueAI");
   expect(markup).toContain("DeepSeek V4 Flash");
-  expect(markup).toContain("\u7ba1\u7406\u540e\u53f0");
+  expect(markup).toContain("+86 138****8000");
 });
 
 describe("WorkspaceHeader", () => {
   it("renders page title and signed-in account context", () => {
     const markup = renderToStaticMarkup(
       createElement(WorkspaceHeader, {
-        title: "\u6a21\u578b\u4e0e API",
+        title: "模型与 API",
         authenticated: true,
-        userEmail: "owner@example.com",
+        userEmail: "+86 138****8000",
       }),
     );
 
-    expect(markup).toContain("\u6a21\u578b\u4e0e API");
-    expect(markup).toContain("owner@example.com");
-    expect(markup).toContain("\u6253\u5f00\u5bfc\u822a");
+    expect(markup).toContain("模型与 API");
+    expect(markup).toContain("+86 138****8000");
+    expect(markup).toContain("打开导航");
   });
 });

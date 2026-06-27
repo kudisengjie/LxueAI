@@ -36,6 +36,10 @@ function buildDefaultChatModels(visionEnabled: boolean): AvailableChatModel[] {
   ];
 }
 
+function getUserDisplayName(user: { phone?: string | null; email?: string | null }) {
+  return user.phone ?? user.email ?? null;
+}
+
 export default async function Home({ searchParams }: HomeProps) {
   const configured = isSupabaseConfigured();
   const visionEnabled = isVisionConfigured();
@@ -43,7 +47,7 @@ export default async function Home({ searchParams }: HomeProps) {
   const requestedSession = Array.isArray(params?.session)
     ? params?.session[0]
     : params?.session;
-  let userEmail: string | null = null;
+  let userDisplayName: string | null = null;
   let initialSessions: Awaited<ReturnType<typeof listRecentSessions>> = [];
   let usage: Awaited<ReturnType<typeof getUsageSnapshot>> | null = null;
   let availableModels = buildDefaultChatModels(visionEnabled);
@@ -54,13 +58,13 @@ export default async function Home({ searchParams }: HomeProps) {
       const { data } = await supabase.auth.getUser();
       if (data.user) {
         const admin = createSupabaseAdminClient();
-        userEmail = data.user.email ?? null;
+        userDisplayName = getUserDisplayName(data.user);
         initialSessions = await listRecentSessions(supabase, data.user.id);
         usage = await getUsageSnapshot(admin, data.user.id);
         availableModels = await listAvailableChatModels(admin, data.user.id);
       }
     } catch {
-      userEmail = null;
+      userDisplayName = null;
     }
   }
 
@@ -69,13 +73,13 @@ export default async function Home({ searchParams }: HomeProps) {
       ? requestedSession
       : undefined;
 
-  if (!userEmail) {
+  if (!userDisplayName && configured) {
     return <LoginWorkspaceState configured={configured} />;
   }
 
   return (
     <ChatShell
-      userEmail={userEmail}
+      userEmail={userDisplayName ?? "本地测试模式"}
       isConfigured={configured}
       availableModels={availableModels}
       defaultModelId={availableModels[0]?.id}

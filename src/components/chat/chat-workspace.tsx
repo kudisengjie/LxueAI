@@ -54,7 +54,9 @@ export function ChatWorkspace({
     state.chatDraft?.sessionId === sessionId ? state.chatDraft.input : "",
   );
   const [useKnowledge, setUseKnowledge] = useState(() =>
-    state.chatDraft?.sessionId === sessionId ? state.chatDraft.useKnowledge : true,
+    state.chatDraft?.sessionId === sessionId
+      ? state.chatDraft.useKnowledge
+      : isConfigured,
   );
   const [useWeb, setUseWeb] = useState(() =>
     state.chatDraft?.sessionId === sessionId ? state.chatDraft.useWeb : false,
@@ -287,7 +289,10 @@ export function ChatWorkspace({
   }
 
   async function uploadKnowledge(file: File) {
-    if (!authenticated) return;
+    if (!authenticated || !isConfigured) {
+      setUploadState("error");
+      return;
+    }
 
     setUploadState("uploading");
     try {
@@ -377,6 +382,7 @@ export function ChatWorkspace({
     </section>
   );
 }
+
 
 
 

@@ -1,33 +1,33 @@
-"use client";
+﻿"use client";
 
-import { Mail } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { useActionState } from "react";
 
-import { requestMagicLink, type LoginState } from "@/app/auth/actions";
+import { requestPhoneOtp, type LoginState } from "@/app/auth/actions";
 
 const initialState: LoginState = { status: "idle" };
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(
-    requestMagicLink,
+    requestPhoneOtp,
     initialState,
   );
 
   return (
     <form action={formAction} className="login-form">
-      <label htmlFor="email">邮箱登录</label>
+      <label htmlFor="phone">手机号登录</label>
       <div className="login-row">
         <input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="name@example.com"
-          autoComplete="email"
+          id="phone"
+          name="phone"
+          type="tel"
+          placeholder="输入手机号，例如 13800138000"
+          autoComplete="tel"
           required
         />
         <button type="submit" disabled={pending}>
-          <Mail aria-hidden="true" size={17} />
-          {pending ? "发送中" : "发送链接"}
+          <Smartphone aria-hidden="true" size={17} />
+          {pending ? "发送中" : "发送验证码"}
         </button>
       </div>
       {state.message ? (

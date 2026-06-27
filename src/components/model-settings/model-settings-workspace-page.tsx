@@ -1,11 +1,11 @@
 ﻿"use client";
 
-import { CheckCircle2, ExternalLink, KeyRound, RefreshCw, ServerCog } from "lucide-react";
+import { CheckCircle2, ExternalLink, KeyRound, RefreshCw, ServerCog, TerminalSquare } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { PageHeader, SectionPanel, StatusBadge } from "@/components/workspace/primitives";
-import type { ProviderCapability } from "@/lib/providers/types";
 import type { ModelSettingsProvider, ModelSettingsProviderCredential } from "@/lib/model-settings/types";
+import type { ProviderCapability } from "@/lib/providers/types";
 
 interface ModelSettingsWorkspacePageProps {
   authenticated: boolean;
@@ -50,7 +50,6 @@ export function ModelSettingsWorkspacePage({
     }
   }
 
-
   async function saveCredential(event: FormEvent<HTMLFormElement>, providerId: string) {
     event.preventDefault();
     if (!authenticated || !configured) return;
@@ -67,6 +66,7 @@ export function ModelSettingsWorkspacePage({
       setSavingProviderId(null);
     }
   }
+
   return (
     <div className="model-settings-page">
       <PageHeader
@@ -79,10 +79,23 @@ export function ModelSettingsWorkspacePage({
               {authenticated ? "可管理" : "需要登录"}
             </StatusBadge>
           ) : (
-            <StatusBadge tone="error">未配置</StatusBadge>
+            <StatusBadge tone="warning">本地测试</StatusBadge>
           )
         }
       />
+
+      {!configured ? (
+        <SectionPanel className="model-local-setup">
+          <TerminalSquare aria-hidden="true" size={22} />
+          <div>
+            <h2>本地 API 测试</h2>
+            <p>
+              当前没有连接 Supabase，所以页面不会把用户 API Key 保存到数据库。开发测试时请在项目根目录创建 .env.local，并填写 DEEPSEEK_API_KEY；如需接入你上传的 DeepSeek-V4-Pro 权重，请先启动推理服务并把 OpenAI-compatible 地址填入 DEEPSEEK_BASE_URL。
+            </p>
+            <code>DEEPSEEK_API_KEY=sk-...</code>
+          </div>
+        </SectionPanel>
+      ) : null}
 
       <div className="model-provider-grid">
         {providers.map((provider) => (
@@ -135,7 +148,7 @@ export function ModelSettingsWorkspacePage({
               </label>
               <button className="workspace-logout-button" type="submit" disabled={!authenticated || !configured || savingProviderId === provider.id}>
                 <KeyRound aria-hidden="true" size={15} />
-                {savingProviderId === provider.id ? "保存中" : "保存 Key"}
+                {configured ? (savingProviderId === provider.id ? "保存中" : "保存 Key") : "连接 Supabase 后保存"}
               </button>
             </form>
 
@@ -183,7 +196,3 @@ export function ModelSettingsWorkspacePage({
     </div>
   );
 }
-
-
-
-

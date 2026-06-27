@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 
 import { buildWorkspaceNavigation } from "@/components/workspace/navigation";
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
@@ -7,6 +7,10 @@ import { listRecentSessions } from "@/lib/chat/repository";
 import { getWorkspaceFeatureFlags, isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+function getUserDisplayName(user: { phone?: string | null; email?: string | null }) {
+  return user.phone ?? user.email ?? null;
+}
+
 export default async function WorkspaceLayout({
   children,
 }: {
@@ -14,9 +18,9 @@ export default async function WorkspaceLayout({
 }) {
   const configured = isSupabaseConfigured();
   const featureFlags = getWorkspaceFeatureFlags();
-  let authenticated = false;
+  let authenticated = !configured;
   let administrator = false;
-  let userEmail: string | null = null;
+  let userEmail: string | null = configured ? null : "本地测试模式";
   let sessions: Awaited<ReturnType<typeof listRecentSessions>> = [];
 
   if (configured) {
@@ -26,7 +30,7 @@ export default async function WorkspaceLayout({
 
       if (data.user) {
         authenticated = true;
-        userEmail = data.user.email ?? null;
+        userEmail = getUserDisplayName(data.user);
         sessions = await listRecentSessions(supabase, data.user.id);
 
         try {

@@ -1,4 +1,4 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type ProviderKind = "llm" | "search" | "custom";
 type ProviderCapability = "chat" | "reasoning" | "vision" | "tools" | "embedding" | "web_search";
@@ -14,9 +14,9 @@ export interface Database {
   public: {
     Tables: {
       profiles: {
-        Row: { id: string; email: string | null; display_name: string | null; role: string; created_at: string; updated_at: string };
-        Insert: { id: string; email?: string | null; display_name?: string | null; role?: string; created_at?: string; updated_at?: string };
-        Update: { email?: string | null; display_name?: string | null; role?: string; updated_at?: string };
+        Row: { id: string; email: string | null; phone: string | null; display_name: string | null; role: string; created_at: string; updated_at: string };
+        Insert: { id: string; email?: string | null; phone?: string | null; display_name?: string | null; role?: string; created_at?: string; updated_at?: string };
+        Update: { email?: string | null; phone?: string | null; display_name?: string | null; role?: string; updated_at?: string };
         Relationships: [];
       };
       ai_providers: {
@@ -717,3 +717,4 @@ export interface Database {
     CompositeTypes: Record<string, never>;
   };
 }
+

@@ -1,4 +1,4 @@
-import { createElement } from "react";
+﻿import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -9,36 +9,43 @@ import { MessageList } from "./message-list";
 
 const noop = () => undefined;
 
+function renderComposer(overrides: Partial<Parameters<typeof Composer>[0]> = {}) {
+  return renderToStaticMarkup(
+    createElement(Composer, {
+      input: "分析这张图",
+      onInputChange: noop,
+      pendingAttachments: [],
+      onAddFiles: noop,
+      onRemoveAttachment: noop,
+      onSend: async () => undefined,
+      onStop: noop,
+      authenticated: true,
+      configured: true,
+      visionEnabled: true,
+      useKnowledge: true,
+      useWeb: false,
+      onToggleKnowledge: noop,
+      onToggleWeb: noop,
+      busy: false,
+      ...overrides,
+    }),
+  );
+}
+
 describe("chat recovery states", () => {
   it("shows failed image analysis details and keeps removal available", () => {
     const image = new File(["image"], "chart.png", { type: "image/png" });
-    const markup = renderToStaticMarkup(
-      createElement(Composer, {
-        input: "分析这张图",
-        onInputChange: noop,
-        pendingAttachments: [
-          {
-            localId: "local-1",
-            file: image,
-            previewUrl: "blob:preview",
-            status: "failed",
-            error: "图片格式不受支持",
-          },
-        ],
-        onAddFiles: noop,
-        onRemoveAttachment: noop,
-        onSend: async () => undefined,
-        onStop: noop,
-        authenticated: true,
-        configured: true,
-        visionEnabled: true,
-        useKnowledge: true,
-        useWeb: false,
-        onToggleKnowledge: noop,
-        onToggleWeb: noop,
-        busy: false,
-      }),
-    );
+    const markup = renderComposer({
+      pendingAttachments: [
+        {
+          localId: "local-1",
+          file: image,
+          previewUrl: "blob:preview",
+          status: "failed",
+          error: "图片格式不受支持",
+        },
+      ],
+    });
 
     expect(markup).toContain("图片格式不受支持");
     expect(markup).toContain("再次发送时会重试");
@@ -58,6 +65,14 @@ describe("chat recovery states", () => {
 
     expect(markup).toContain("模型响应超时");
     expect(markup).toContain("重试");
+  });
+
+  it("keeps the composer usable in local testing mode without Supabase", () => {
+    const markup = renderComposer({ configured: false, input: "你好" });
+
+    expect(markup).toContain("向零雪AI提问");
+    expect(markup).not.toContain("disabled=\"\"");
+    expect(markup).not.toContain("登录后开始对话");
   });
 });
 

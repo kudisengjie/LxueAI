@@ -1,6 +1,5 @@
-"use server";
+﻿"use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -10,31 +9,58 @@ export interface LoginState {
   message?: string;
 }
 
-export async function requestMagicLink(_previousState: LoginState, formData: FormData): Promise<LoginState> {
+function normalizePhoneNumber(value: FormDataEntryValue | null) {
+  const raw = String(value ?? "").trim();
+  const compact = raw.replace(/[\s-]/g, "");
+
+  if (/^1\d{10}$/.test(compact)) {
+    return `+86${compact}`;
+  }
+
+  if (/^86\d{11}$/.test(compact)) {
+    return `+${compact}`;
+  }
+
+  return compact;
+}
+
+export async function requestPhoneOtp(
+  _previousState: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
   if (!isSupabaseConfigured()) {
-    return { status: "error", message: "Supabase 环境变量未配置。" };
+    return {
+      status: "error",
+      message: "当前是本地测试模式。配置 Supabase 后即可发送手机号验证码。",
+    };
   }
 
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!email || !email.includes("@")) {
-    return { status: "error", message: "请输入有效邮箱。" };
+  const phone = normalizePhoneNumber(formData.get("phone"));
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    return {
+      status: "error",
+      message: "请输入有效手机号，例如 13800138000 或 +8613800138000。",
+    };
   }
 
-  const headerStore = await headers();
-  const origin = headerStore.get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      emailRedirectTo: `${origin}/auth/callback`,
-    },
-  });
+  const { error } = await supabase.auth.signInWithOtp({ phone });
 
   if (error) {
     return { status: "error", message: error.message };
   }
 
-  return { status: "sent", message: "登录链接已发送，请检查邮箱。" };
+  return {
+    status: "sent",
+    message: "验证码已发送，请在手机短信中查看。",
+  };
+}
+
+export async function requestMagicLink(
+  previousState: LoginState,
+  formData: FormData,
+) {
+  return requestPhoneOtp(previousState, formData);
 }
 
 export async function signOut() {

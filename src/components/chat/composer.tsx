@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Database, Globe2, ImagePlus, Send, Square, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -37,7 +37,6 @@ export function Composer(props: {
   );
   const canSend =
     props.authenticated &&
-    props.configured &&
     props.input.trim().length > 0 &&
     !props.busy &&
     !attachmentsBusy;
@@ -129,10 +128,16 @@ export function Composer(props: {
               event.currentTarget.form?.requestSubmit();
             }
           }}
-          placeholder={props.authenticated ? "向零雪AI提问..." : "登录后开始对话"}
-          disabled={!props.authenticated || !props.configured}
+          placeholder={props.authenticated ? "向零雪AI提问..." : "手机号登录后开始对话"}
+          disabled={!props.authenticated}
           rows={1}
         />
+
+        {!props.configured ? (
+          <p className="composer-local-note">
+            本地测试模式：可直接发送。若未配置 DEEPSEEK_API_KEY，系统会返回 API 配置指引。
+          </p>
+        ) : null}
 
         <PromptInputToolbar>
           <div className="composer-tools">

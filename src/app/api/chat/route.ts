@@ -1,5 +1,7 @@
 ﻿import {
   convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
   safeValidateUIMessages,
   stepCountIs,
   streamText,
@@ -7,6 +9,7 @@
 } from "ai";
 
 import { classifyDeepSeekError } from "@/lib/ai/deepseek-errors";
+import { getDeepSeekLanguageModel } from "@/lib/ai/deepseek-provider";
 import { loadReadyAttachments } from "@/lib/attachments/repository";
 import { buildChatGenerationConfig } from "@/lib/chat/orchestrator";
 import { chatRequestSchema } from "@/lib/chat/request";
@@ -27,7 +30,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!getSupabaseServerEnv()) {
-    return jsonError("Supabase is not configured.", 500);
+    return handleLocalChat(request);
   }
 
   let body: unknown;
@@ -247,6 +250,86 @@ export async function POST(request: Request) {
   });
 }
 
+async function handleLocalChat(request: Request) {
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return jsonError("Invalid JSON body.", 400);
+  }
+
+  const parsed = chatRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonError("Invalid chat request.", 400);
+  }
+
+  const validated = await safeValidateUIMessages<UIMessage>({
+    messages: parsed.data.messages,
+  });
+
+  if (!validated.success) {
+    return jsonError("Invalid chat messages.", 400);
+  }
+
+  const messages = validated.data;
+  const newestMessage = messages[messages.length - 1];
+
+  if (newestMessage?.role !== "user") {
+    return jsonError("The newest chat message must be from the user.", 400);
+  }
+
+  const generation = buildChatGenerationConfig({
+    mode: parsed.data.mode,
+    userId: "local-preview",
+    evidence: [],
+  });
+
+  if (process.env.DEEPSEEK_API_KEY) {
+    const result = streamText({
+      model: getDeepSeekLanguageModel(generation.model, generation.providerRequestBody),
+      system: generation.system,
+      messages: await convertToModelMessages(messages),
+      stopWhen: stepCountIs(5),
+      ...("temperature" in generation
+        ? { temperature: generation.temperature }
+        : {}),
+    });
+
+    return result.toUIMessageStreamResponse({
+      originalMessages: messages,
+      sendReasoning: parsed.data.mode === "thinking",
+      sendSources: true,
+      onError: getChatErrorMessage,
+    });
+  }
+
+  const reply = buildLocalSetupReply();
+  const stream = createUIMessageStream<UIMessage>({
+    originalMessages: messages,
+    execute({ writer }) {
+      const id = "local-setup";
+      writer.write({ type: "text-start", id });
+      writer.write({ type: "text-delta", id, delta: reply });
+      writer.write({ type: "text-end", id });
+    },
+  });
+
+  return createUIMessageStreamResponse({ stream });
+}
+
+function buildLocalSetupReply() {
+  return `我现在处于本地测试模式，界面和对话链路已经可以跑通，但还没有检测到 DEEPSEEK_API_KEY，所以不会假装调用真实大模型。
+
+要启用真实回复：
+1. 在项目根目录创建 .env.local。
+2. 填入 DEEPSEEK_API_KEY=你的 Key。
+3. 如使用你上传的 DeepSeek-V4-Pro 权重，需要先用 vLLM、SGLang 或其他推理服务把它暴露成 OpenAI-compatible 接口，再填写 DEEPSEEK_BASE_URL。
+4. 重启 npm run dev。
+
+如果要让用户手机号登录、保存会话、保存用户自己的 API Key 和知识库文件，则需要部署 Supabase 迁移并配置 NEXT_PUBLIC_SUPABASE_URL、NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY、SUPABASE_SERVICE_ROLE_KEY。`;
+}
+
 function getChatErrorMessage(error: unknown) {
   switch (classifyDeepSeekError(error)) {
     case "auth_error":
@@ -262,7 +345,7 @@ function getChatErrorMessage(error: unknown) {
     case "invalid_tool_call":
       return "工具调用参数无效，请换一种说法重试。";
     case "provider_unavailable":
-      return "零雪AI 暂时无法完成回复，请稍后重试。";
+      return "零雪AI 暂时无法完成回复，请稍后再试。";
   }
 }
 
@@ -273,5 +356,3 @@ function jsonError(
 ) {
   return Response.json({ error: message, ...extra }, { status });
 }
-
-
